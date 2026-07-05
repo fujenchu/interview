@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffusion Interactive Coding Drill — Fixed Level 6</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#ffffff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#dc2626; --ok:#16a34a; --bad:#dc2626; --warn:#d97706;
+  --code:#0b1020; --code2:#111827; --codeText:#e5e7eb;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.65;
+}
+.page { max-width:1120px; margin:0 auto; padding:28px 16px 70px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:24px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#fef2f2,#fff); }
+h1 { margin:0 0 10px; font-size:34px; line-height:1.2; }
+h2 { margin:0 0 10px; font-size:24px; }
+h3 { margin:14px 0 8px; }
+p { margin:10px 0; }
+code {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px;
+}
+.grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+@media (max-width: 900px) { .grid { grid-template-columns:1fr; } }
+.prompt {
+  background:#f8fafc; border:1px solid var(--border); border-radius:14px; padding:14px;
+  white-space:pre-wrap;
+}
+.editor-shell {
+  border:1px solid #334155; border-radius:14px; overflow:hidden;
+  background:var(--code); box-shadow:0 10px 24px rgba(15,23,42,.16);
+}
+.editor-title {
+  height:34px; display:flex; align-items:center; justify-content:space-between;
+  padding:0 12px; font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  letter-spacing:.08em; color:#cbd5e1; background:var(--code2); border-bottom:1px solid rgba(148,163,184,.25);
+}
+.editor-wrap {
+  position:relative; height:420px; overflow:hidden; background:var(--code);
+}
+#highlight, #editor {
+  position:absolute; inset:0; margin:0; border:0; padding:16px 18px;
+  width:100%; height:100%;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; tab-size:4; white-space:pre; overflow:auto;
+}
+#highlight { pointer-events:none; color:var(--codeText); }
+#editor {
+  resize:none; outline:none; background:transparent;
+  color:transparent; caret-color:#ffffff;
+  -webkit-text-fill-color:transparent;
+}
+#editor::selection { background:rgba(248,113,113,.35); }
+pre {
+  margin:0; background:var(--code); color:var(--codeText); border-radius:14px;
+  padding:16px; overflow:auto; font-size:14px; line-height:1.55;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+}
+.btns { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; }
+button {
+  border:0; border-radius:10px; padding:10px 14px; cursor:pointer;
+  font-weight:700; background:#e5e7eb; color:#111827;
+}
+button.primary { background:var(--accent); color:white; }
+button.warn { background:#fef3c7; color:#92400e; }
+.result {
+  border-radius:14px; border:1px solid var(--border); padding:14px; background:#fff;
+}
+.check { display:flex; gap:8px; align-items:flex-start; padding:6px 0; border-bottom:1px dashed #e5e7eb; }
+.check:last-child { border-bottom:0; }
+.mark { font-weight:900; width:22px; }
+.ok { color:var(--ok); }
+.bad { color:var(--bad); }
+.small { color:var(--muted); font-size:14px; }
+.answer { display:none; }
+.answer.open { display:block; }
+.score {
+  display:inline-block; padding:4px 9px; border-radius:999px; font-weight:800; background:#fee2e2; color:#991b1b;
+}
+.nav { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+.nav button { padding:8px 10px; font-size:13px; }
+
+
+/* Long-task mode for Level 6 */
+#drillCard.long-task .grid {
+  grid-template-columns: 1fr;
+}
+#drillCard.long-task .editor-wrap {
+  height: 760px;
+}
+#drillCard.long-task #editor,
+#drillCard.long-task #highlight {
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+#drillCard.long-task .prompt {
+  max-height: 260px;
+  overflow: auto;
+}
+
+/* Python highlighting */
+.tok-comment { color:#94a3b8; font-style:italic; }
+.tok-string { color:#fbbf24; }
+.tok-keyword { color:#60a5fa; font-weight:700; }
+.tok-builtin { color:#34d399; }
+.tok-number { color:#f472b6; }
+.tok-defname { color:#a78bfa; font-weight:700; }
+.tok-decorator { color:#2dd4bf; }
+.tok-op { color:#cbd5e1; }
+.tok-punct { color:#cbd5e1; }
+</style>
+</head>
+<body>
+<div class="page">
+<section class="hero">
+<h1>Diffusion 互動式 Coding Drill — Fixed Level 6</h1>
+<p>從最基本的 <code>alpha_bar</code>、<code>extract</code>、<code>q_sample</code> 開始，最後練 diffusion sampling。可以直接打 code、即時 Python highlighting、Enter auto-indent、Tab 4 spaces。</p>
+<p class="small">離線 HTML，不會真的執行 PyTorch；Check 會檢查核心 pattern、shape、target、schedule、sampling loop。已修正 <code>&gt;</code> 顯示/輸入問題，Level 6 會自動切成大 editor。</p>
+<div class="nav" id="nav"></div>
+</section>
+
+<section class="card" id="drillCard">
+<h2 id="taskTitle"></h2>
+<div class="grid">
+  <div>
+    <h3>題目</h3>
+    <div class="prompt" id="prompt"></div>
+    <div class="btns">
+      <button class="primary" onclick="checkCode()">Check</button>
+      <button onclick="clearEditor()">Clear</button>
+      <button onclick="resetStarter()">Reset Starter</button>
+      <button class="warn" onclick="toggleAnswer()">Show / Hide Answer</button>
+    </div>
+    <div class="result" id="result">
+      <span class="small">寫完後按 Check。</span>
+    </div>
+  </div>
+  <div>
+    <h3>你的 code</h3>
+    <div class="editor-shell">
+      <div class="editor-title"><span>PYTHON</span><span>Enter = auto indent · Tab = 4 spaces</span></div>
+      <div class="editor-wrap">
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="editor" spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="card answer" id="answerBox">
+<h2>標準答案</h2>
+<pre id="answer"></pre>
+</section>
+
+<section class="card">
+<h2>建議練習順序</h2>
+<ol>
+  <li>先把 Level 1–4 默寫到 100%。這是 diffusion coding 面試最可能考的部分。</li>
+  <li>Level 5 是理解 sampling 的核心，不一定要求完整 DDPM posterior。</li>
+  <li>Level 6 是 bonus，真的要精通再背。</li>
+</ol>
+<p>最重要的一句話：<b>training 時 model predict eps；sampling 時用 eps_hat 把目前 x_t 移到更低 noise level。</b></p>
+</section>
+</div>
+
+<script>
+const TASKS = [{"id": "schedule", "title": "Level 1 — 寫出 Diffusion Schedule", "prompt": "Implement `make_diffusion_schedule(T, device)`.\n\nNeed to return:\n- beta: [T], linearly from 1e-4 to 0.02\n- alpha = 1 - beta\n- alpha_bar = cumulative product of alpha\n\nMeaning:\n- beta_t: how much noise is added at step t\n- alpha_t: how much signal is kept at step t\n- alpha_bar_t: how much original image signal remains up to step t", "starter": "import torch\n\ndef make_diffusion_schedule(T, device):\n    # TODO\n    pass\n", "answer": "import torch\n\ndef make_diffusion_schedule(T, device):\n    beta = torch.linspace(1e-4, 0.02, T, device=device)\n    alpha = 1.0 - beta\n    alpha_bar = torch.cumprod(alpha, dim=0)\n\n    return beta, alpha, alpha_bar\n", "checks": [["Creates beta with torch.linspace", ["torch.linspace"]], ["Uses start value 1e-4", ["1e-4", "0.0001"]], ["Uses end value 0.02", ["0.02"]], ["Creates beta with length T", ["T"]], ["Creates alpha = 1 - beta", ["1.0 - beta", "1 - beta"]], ["Uses torch.cumprod to create alpha_bar", ["torch.cumprod"]], ["cumprod is along dim=0", ["dim=0"]], ["Returns beta, alpha, alpha_bar", ["return beta, alpha, alpha_bar"]]]}, {"id": "extract", "title": "Level 2 — 寫出 extract", "prompt": "Implement `extract(a, t, x_shape)`.\n\nPurpose:\n- `a`: schedule tensor, shape [T], e.g. alpha_bar\n- `t`: batch timesteps, shape [B]\n- return `a[t]` reshaped to broadcast with image tensor\n\nExample:\n- x_shape = [B, C, H, W]\n- output shape should be [B, 1, 1, 1]\n\nYou may use either `a.gather(0, t)` or `a[t]`.", "starter": "def extract(a, t, x_shape):\n    # TODO\n    pass\n", "answer": "def extract(a, t, x_shape):\n    B = t.shape[0]\n    out = a.gather(0, t)\n    return out.view(B, *([1] * (len(x_shape) - 1)))\n", "checks": [["Gets batch size from t.shape[0]", ["t.shape[0]"]], ["Indexes schedule by timestep", ["a.gather(0, t)", "a[t]"]], ["Uses x_shape length for general broadcasting", ["len(x_shape)"]], ["Reshapes with view or reshape", [".view(", ".reshape("]], ["Keeps first dimension as B", ["view(B", "reshape(B"]], ["Creates singleton dims for image broadcasting", ["[1] * (len(x_shape) - 1)", "1, 1, 1"]], ["Returns the reshaped output", ["return"]]]}, {"id": "q_sample", "title": "Level 3 — 寫出 q_sample", "prompt": "Implement `q_sample(x0, t, alpha_bar)`.\n\nFormula:\n    x_t = sqrt(alpha_bar_t) * x0 + sqrt(1 - alpha_bar_t) * eps\n\nWhere:\n- x0: clean image, [B, C, H, W]\n- t: integer timestep, [B]\n- alpha_bar: schedule, [T]\n- eps: Gaussian noise with same shape as x0\n\nReturn:\n    x_t, eps", "starter": "import torch\n\ndef q_sample(x0, t, alpha_bar):\n    # TODO\n    pass\n", "answer": "import torch\n\ndef q_sample(x0, t, alpha_bar):\n    eps = torch.randn_like(x0)\n\n    alpha_bar_t = extract(alpha_bar, t, x0.shape)\n\n    x_t = torch.sqrt(alpha_bar_t) * x0 \\\n        + torch.sqrt(1.0 - alpha_bar_t) * eps\n\n    return x_t, eps\n", "checks": [["Samples eps with same shape as x0", ["torch.randn_like(x0)"]], ["Extracts alpha_bar_t using extract", ["extract(alpha_bar, t, x0.shape)"]], ["Uses sqrt(alpha_bar_t) times x0", ["torch.sqrt(alpha_bar_t) * x0", "sqrt(alpha_bar_t) * x0"]], ["Uses sqrt(1-alpha_bar_t) times eps", ["1.0 - alpha_bar_t", "1 - alpha_bar_t"], ["* eps"]], ["Builds x_t", ["x_t"]], ["Returns x_t and eps", ["return x_t, eps", "return xt, eps"]]]}, {"id": "diffusion_loss", "title": "Level 4 — 寫出 diffusion_loss", "prompt": "Implement `diffusion_loss(model, x0, alpha_bar)`.\n\nSteps:\n1. Get B, device, and T\n2. Sample integer timestep t with shape [B]\n3. Use q_sample to create x_t and eps\n4. model predicts eps from (x_t, t)\n5. Return MSE between pred_eps and eps", "starter": "import torch\nimport torch.nn.functional as F\n\ndef diffusion_loss(model, x0, alpha_bar):\n    # TODO\n    pass\n", "answer": "import torch\nimport torch.nn.functional as F\n\ndef diffusion_loss(model, x0, alpha_bar):\n    B = x0.shape[0]\n    device = x0.device\n    T = alpha_bar.shape[0]\n\n    t = torch.randint(0, T, (B,), device=device)\n\n    x_t, eps = q_sample(x0, t, alpha_bar)\n\n    pred_eps = model(x_t, t)\n\n    return F.mse_loss(pred_eps, eps)\n", "checks": [["Gets B from x0.shape[0]", ["x0.shape[0]"]], ["Gets device from x0.device", ["x0.device"]], ["Gets T from alpha_bar.shape[0]", ["alpha_bar.shape[0]"]], ["Samples integer timestep using torch.randint", ["torch.randint"]], ["t has shape [B]", ["(B,)", "[B]"]], ["Uses q_sample", ["q_sample(x0, t, alpha_bar)"]], ["Calls model with x_t and t", ["model(x_t, t)", "model(xt, t)"]], ["Returns MSE loss", ["F.mse_loss", ".mean()"]]]}, {"id": "sample_simplified", "title": "Level 5 — 寫出 Conceptual Diffusion Sampler", "prompt": "Implement `sample_diffusion_simplified(model, shape, alpha_bar, device)`.\n\nThis is a simplified conceptual sampler, not the full DDPM posterior.\n\nLoop from T-1 down to 0:\n1. Start from Gaussian noise x\n2. Build batch timestep t\n3. Predict eps_hat = model(x, t)\n4. Estimate clean image:\n   x0_hat = (x - sqrt(1-alpha_bar_t) * eps_hat) / sqrt(alpha_bar_t)\n5. If i > 0, move to lower-noise image:\n   x = sqrt(alpha_bar_prev) * x0_hat + sqrt(1-alpha_bar_prev) * eps_hat\n6. If i == 0, return x0_hat", "starter": "import torch\n\n@torch.no_grad()\ndef sample_diffusion_simplified(model, shape, alpha_bar, device):\n    # TODO\n    pass\n", "answer": "import torch\n\n@torch.no_grad()\ndef sample_diffusion_simplified(model, shape, alpha_bar, device):\n    B = shape[0]\n    T = alpha_bar.shape[0]\n\n    x = torch.randn(shape, device=device)\n\n    for i in reversed(range(T)):\n        t = torch.full((B,), i, device=device, dtype=torch.long)\n\n        alpha_bar_t = extract(alpha_bar, t, x.shape)\n\n        eps_hat = model(x, t)\n\n        x0_hat = (x - torch.sqrt(1.0 - alpha_bar_t) * eps_hat) \\\n               / torch.sqrt(alpha_bar_t)\n\n        if i > 0:\n            t_prev = torch.full((B,), i - 1, device=device, dtype=torch.long)\n            alpha_bar_prev = extract(alpha_bar, t_prev, x.shape)\n\n            x = torch.sqrt(alpha_bar_prev) * x0_hat \\\n              + torch.sqrt(1.0 - alpha_bar_prev) * eps_hat\n        else:\n            x = x0_hat\n\n    return x\n", "checks": [["Uses @torch.no_grad()", ["@torch.no_grad()"]], ["Gets B from shape[0]", ["shape[0]"]], ["Gets T from alpha_bar.shape[0]", ["alpha_bar.shape[0]"]], ["Starts from Gaussian noise", ["torch.randn(shape", "torch.randn_like"]], ["Loops reversed over timesteps", ["reversed(range(T))"]], ["Creates batch timestep with torch.full", ["torch.full((B,), i"]], ["Extracts alpha_bar_t", ["extract(alpha_bar, t, x.shape)"]], ["Predicts eps_hat with model(x, t)", ["model(x, t)"]], ["Estimates x0_hat from x and eps_hat", ["x0_hat"], ["1.0 - alpha_bar_t", "1 - alpha_bar_t"], ["eps_hat"], ["torch.sqrt(alpha_bar_t)"]], ["Handles i > 0 case", ["if i > 0"]], ["Uses alpha_bar_prev for lower-noise step", ["alpha_bar_prev"]], ["Returns x", ["return x"]]]}, {"id": "sample_ddpm", "title": "Level 6 — Bonus：DDPM-style Sampler", "prompt": "Implement a basic DDPM-style ancestral sampler.\n\nThis one is harder. You need:\n- beta_t, alpha_t, alpha_bar_t\n- alpha_bar_prev\n- eps_hat = model(x, t)\n- x0_hat estimate\n- posterior mean\n- posterior variance\n- add noise except when i == 0\n\nThis is less likely in a short coding round, but good for mastery.", "starter": "import torch\n\n@torch.no_grad()\ndef sample_diffusion_ddpm(model, shape, beta, alpha, alpha_bar, device):\n    # TODO\n    pass\n", "answer": "import torch\n\n@torch.no_grad()\ndef sample_diffusion_ddpm(model, shape, beta, alpha, alpha_bar, device):\n    B = shape[0]\n    T = beta.shape[0]\n\n    x = torch.randn(shape, device=device)\n\n    for i in reversed(range(T)):\n        t = torch.full((B,), i, device=device, dtype=torch.long)\n\n        beta_t = extract(beta, t, x.shape)\n        alpha_t = extract(alpha, t, x.shape)\n        alpha_bar_t = extract(alpha_bar, t, x.shape)\n\n        if i > 0:\n            t_prev = torch.full((B,), i - 1, device=device, dtype=torch.long)\n            alpha_bar_prev = extract(alpha_bar, t_prev, x.shape)\n        else:\n            alpha_bar_prev = torch.ones_like(alpha_bar_t)\n\n        eps_hat = model(x, t)\n\n        x0_hat = (x - torch.sqrt(1.0 - alpha_bar_t) * eps_hat) \\\n               / torch.sqrt(alpha_bar_t)\n\n        x0_hat = x0_hat.clamp(-1.0, 1.0)\n\n        coef_x0 = torch.sqrt(alpha_bar_prev) * beta_t \\\n                / (1.0 - alpha_bar_t)\n\n        coef_xt = torch.sqrt(alpha_t) * (1.0 - alpha_bar_prev) \\\n                / (1.0 - alpha_bar_t)\n\n        mean = coef_x0 * x0_hat + coef_xt * x\n\n        if i > 0:\n            posterior_var = beta_t * (1.0 - alpha_bar_prev) \\\n                          / (1.0 - alpha_bar_t)\n            noise = torch.randn_like(x)\n            x = mean + torch.sqrt(posterior_var) * noise\n        else:\n            x = mean\n\n    return x\n", "checks": [["Uses @torch.no_grad()", ["@torch.no_grad()"]], ["Starts from Gaussian noise", ["torch.randn(shape"]], ["Loops reversed over timesteps", ["reversed(range(T))"]], ["Extracts beta_t", ["extract(beta, t, x.shape)"]], ["Extracts alpha_t", ["extract(alpha, t, x.shape)"]], ["Extracts alpha_bar_t", ["extract(alpha_bar, t, x.shape)"]], ["Handles alpha_bar_prev", ["alpha_bar_prev"]], ["Predicts eps_hat", ["eps_hat = model(x, t)", "eps_hat=model(x,t)"]], ["Estimates x0_hat", ["x0_hat"]], ["Computes posterior mean", ["mean"]], ["Adds noise if i > 0", ["if i > 0"], ["torch.randn_like(x)"]], ["Returns x", ["return x"]]]}];
+let current = 0;
+
+const KEYWORDS = new Set([
+  "False","None","True","and","as","assert","async","await","break","class","continue",
+  "def","del","elif","else","except","finally","for","from","global","if","import","in",
+  "is","lambda","nonlocal","not","or","pass","raise","return","try","while","with","yield"
+]);
+const BUILTINS = new Set([
+  "len","range","print","int","float","str","list","dict","set","tuple","zip","enumerate",
+  "torch","F","nn","math","super"
+]);
+
+
+function escapeHtml(s) {
+  return s
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;");
+}
+
+function span(cls, text) {
+  return `<span class="${cls}">${escapeHtml(text)}</span>`;
+}
+
+function highlightPython(code) {
+  let out = "";
+  let i = 0;
+  let expectDefName = false;
+
+  while (i < code.length) {
+    const ch = code[i];
+
+    if (ch === "#") {
+      let j = i;
+      while (j < code.length && code[j] !== "\n") j++;
+      out += span("tok-comment", code.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (ch === "'" || ch === '"') {
+      const quote = ch;
+      let j = i + 1;
+      const triple = code.slice(i, i + 3) === quote.repeat(3);
+
+      if (triple) {
+        j = i + 3;
+        while (j < code.length && code.slice(j, j + 3) !== quote.repeat(3)) j++;
+        j = Math.min(code.length, j + 3);
+      } else {
+        while (j < code.length) {
+          if (code[j] === "\\") {
+            j += 2;
+            continue;
+          }
+          if (code[j] === quote) {
+            j++;
+            break;
+          }
+          if (code[j] === "\n") break;
+          j++;
+        }
+      }
+
+      out += span("tok-string", code.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (ch === "@") {
+      let j = i;
+      while (j < code.length && /[A-Za-z0-9_@.]/.test(code[j])) j++;
+      out += span("tok-decorator", code.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (/[0-9]/.test(ch)) {
+      let j = i;
+      while (j < code.length && /[0-9.eE_]/.test(code[j])) j++;
+      out += span("tok-number", code.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (/[A-Za-z_]/.test(ch)) {
+      let j = i;
+      while (j < code.length && /[A-Za-z0-9_]/.test(code[j])) j++;
+      const word = code.slice(i, j);
+
+      if (expectDefName) {
+        out += span("tok-defname", word);
+        expectDefName = false;
+      } else if (KEYWORDS.has(word)) {
+        out += span("tok-keyword", word);
+        if (word === "def" || word === "class") expectDefName = true;
+      } else if (BUILTINS.has(word)) {
+        out += span("tok-builtin", word);
+      } else {
+        out += escapeHtml(word);
+      }
+
+      i = j;
+      continue;
+    }
+
+    const two = code.slice(i, i + 2);
+    if (["<=", ">=", "==", "!=", "+=", "-=", "*=", "/=", "//", "**", "->"].includes(two)) {
+      out += span("tok-op", two);
+      i += 2;
+      continue;
+    }
+
+    if ("+-=*/%<>!&|^~".includes(ch)) {
+      out += span("tok-op", ch);
+      i++;
+      continue;
+    }
+
+    if ("()[]{},.:".includes(ch)) {
+      out += span("tok-punct", ch);
+      i++;
+      continue;
+    }
+
+    out += escapeHtml(ch);
+    i++;
+  }
+
+  if (out.endsWith("\n")) out += " ";
+  return out;
+}
+
+function syncHighlight() {
+  const editor = document.getElementById("editor");
+  const hi = document.getElementById("highlight");
+  hi.innerHTML = highlightPython(editor.value);
+}
+
+function syncScroll() {
+  const editor = document.getElementById("editor");
+  const hi = document.getElementById("highlight");
+  hi.scrollTop = editor.scrollTop;
+  hi.scrollLeft = editor.scrollLeft;
+}
+
+function norm(s) {
+  return s.replace(/\s+/g, "");
+}
+
+function containsAny(code, arr) {
+  const raw = code;
+  const compact = norm(code);
+  return arr.some(p => raw.includes(p) || compact.includes(norm(p)));
+}
+
+function loadTask(i) {
+  current = i;
+  const t = TASKS[i];
+
+  const drillCard = document.getElementById("drillCard");
+  const isLongTask = t.id === "sample_ddpm";
+  drillCard.classList.toggle("long-task", isLongTask);
+
+  document.getElementById("taskTitle").textContent = t.title;
+
+  let promptText = t.prompt;
+  if (isLongTask) {
+    promptText += "\n\nNote: Level 6 is long, so this page switches to a larger single-column editor.";
+  }
+
+  document.getElementById("prompt").textContent = promptText;
+  document.getElementById("editor").value = t.starter;
+  document.getElementById("answer").innerHTML = highlightPython(t.answer);
+  document.getElementById("answerBox").classList.remove("open");
+  document.getElementById("result").innerHTML = '<span class="small">寫完後按 Check。</span>';
+  syncHighlight();
+  syncScroll();
+}
+
+function buildNav() {
+  const nav = document.getElementById("nav");
+  TASKS.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.textContent = `Level ${i+1}`;
+    b.onclick = () => loadTask(i);
+    nav.appendChild(b);
+  });
+}
+
+function resetStarter() {
+  document.getElementById("editor").value = TASKS[current].starter;
+  syncHighlight();
+}
+
+function clearEditor() {
+  document.getElementById("editor").value = "";
+  syncHighlight();
+}
+
+function toggleAnswer() {
+  document.getElementById("answerBox").classList.toggle("open");
+}
+
+function checkCode() {
+  const code = document.getElementById("editor").value;
+  const task = TASKS[current];
+  let passed = 0;
+  let rows = "";
+
+  for (const check of task.checks) {
+    const label = check[0];
+    const groups = check.slice(1);
+    const ok = groups.every(group => containsAny(code, group));
+    if (ok) passed++;
+    rows += `<div class="check">
+      <div class="mark ${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"}</div>
+      <div>${label}</div>
+    </div>`;
+  }
+
+  const total = task.checks.length;
+  const pct = Math.round(100 * passed / total);
+  let msg = "";
+  if (pct === 100) msg = "很穩，可以試著按 Clear 從空白默寫。";
+  else if (pct >= 75) msg = "方向對了，補掉紅色項目。";
+  else if (pct >= 45) msg = "有骨架，但核心 shape / schedule / target 可能還不穩。";
+  else msg = "建議先看標準答案 30 秒，再關掉重寫一次。";
+
+  document.getElementById("result").innerHTML =
+    `<div><span class="score">${passed} / ${total} checks · ${pct}%</span></div>
+     <p><b>${msg}</b></p>` + rows;
+}
+
+const editor = document.getElementById("editor");
+editor.addEventListener("input", syncHighlight);
+editor.addEventListener("scroll", syncScroll);
+editor.addEventListener("keydown", function(e) {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+    this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
+    this.selectionStart = this.selectionEnd = start + 4;
+    syncHighlight();
+    return;
+  }
+
+  if (e.key === "Enter") {
+    e.preventDefault();
+
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+    const before = this.value.substring(0, start);
+    const after = this.value.substring(end);
+
+    const lineStart = before.lastIndexOf("\n") + 1;
+    const currentLine = before.substring(lineStart);
+
+    const baseIndent = (currentLine.match(/^\s*/) || [""])[0];
+
+    const trimmed = currentLine.trimEnd();
+    let extraIndent = "";
+    if (trimmed.endsWith(":")) {
+      extraIndent = "    ";
+    }
+
+    const insert = "\n" + baseIndent + extraIndent;
+
+    this.value = before + insert + after;
+    this.selectionStart = this.selectionEnd = start + insert.length;
+
+    syncHighlight();
+    syncScroll();
+    return;
+  }
+});
+
+buildNav();
+loadTask(0);
+</script>
+</body>
+</html>

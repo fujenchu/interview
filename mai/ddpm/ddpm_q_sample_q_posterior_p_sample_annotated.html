@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DDPM: q_sample, q_posterior, p_sample</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#ffffff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#dc2626; --code-bg:#0b1020; --code-head:#111827;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;
+}
+.page { max-width:1040px; margin:0 auto; padding:32px 18px 78px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#fef2f2,#fff); }
+h1 { font-size:38px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:28px; line-height:1.25; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h3 { font-size:21px; margin:22px 0 8px; }
+p { margin:12px 0; }
+ul,ol { padding-left:24px; }
+li { margin:6px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0;
+}
+.code-wrap {
+  margin:16px 0; background:var(--code-bg); border-radius:14px; overflow:hidden;
+  border:1px solid rgba(148,163,184,.35); box-shadow:0 10px 24px rgba(15,23,42,.16);
+}
+.code-title {
+  height:34px; display:flex; align-items:center; padding:0 14px;
+  font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  letter-spacing:.08em; color:#cbd5e1; background:var(--code-head); border-bottom:1px solid rgba(148,163,184,.25);
+}
+pre { margin:0; padding:16px 18px; overflow-x:auto; -webkit-overflow-scrolling:touch; background:var(--code-bg); }
+pre code {
+  display:block; white-space:pre; tab-size:4;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; color:#e5e7eb; background:transparent;
+}
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:15px; }
+th,td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; }
+th { background:#f1f5f9; text-align:left; }
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; }
+.svgbox { width:100%; overflow-x:auto; margin:12px 0; }
+svg { max-width:100%; height:auto; }
+.footer { color:var(--muted); font-size:13px; margin-top:24px; }
+
+/* Pygments high-contrast dark theme */
+.highlight .k, .highlight .kn, .highlight .kd, .highlight .kc { color:#60a5fa; font-weight:700; }
+.highlight .nf, .highlight .fm { color:#a78bfa; font-weight:700; }
+.highlight .nn, .highlight .nc { color:#34d399; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sd { color:#fbbf24; }
+.highlight .c, .highlight .c1, .highlight .cm { color:#94a3b8; font-style:italic; }
+.highlight .mi, .highlight .mf { color:#f472b6; }
+.highlight .o { color:#cbd5e1; }
+.highlight .nb, .highlight .bp { color:#2dd4bf; }
+.highlight .n { color:#e5e7eb; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>DDPM：q_sample、q_posterior、p_sample 小白版</h1>
+<p>這三個名字其實是在分清楚三件事：forward 加 noise、已知 posterior 公式、以及 learned reverse sampling step。</p>
+<div class="math">q_sample: x0 → x_t</div>
+<div class="math">q_posterior: q(x_(t-1) | x_t, x0)</div>
+<div class="math">p_sample: x_t → x_(t-1), using model prediction</div>
+</section>
+
+<section class="card">
+<h2>1. 三個名字一句話</h2>
+<table>
+<thead>
+<tr><th>名字</th><th>做什麼</th><th>什麼時候用</th><th>是否 learned?</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><b>q_sample</b></td>
+<td>用已知公式把 clean image <code>x0</code> 加 noise 變成 <code>x_t</code></td>
+<td>Training</td>
+<td>不是 learned，是固定 forward process</td>
+</tr>
+<tr>
+<td><b>q_posterior</b></td>
+<td>如果知道 <code>x0</code> 和 <code>x_t</code>，算 <code>x_(t-1)</code> 的 Gaussian mean/variance</td>
+<td>Sampling 裡用到的數學公式</td>
+<td>不是 learned，是固定公式</td>
+</tr>
+<tr>
+<td><b>p_sample</b></td>
+<td>用 model predict noise，估計 <code>x0_hat</code>，再 sample 出 <code>x_(t-1)</code></td>
+<td>Sampling / generation</td>
+<td>有 learned part：model prediction</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section class="card">
+<h2>2. 關係圖</h2>
+<div class="svgbox">
+<svg width="980" height="430" viewBox="0 0 980 430" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arr-red" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arr-blue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect x="35" y="30" width="910" height="160" rx="18" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="60" y="65" font-size="23" font-weight="700" fill="#991b1b">Training: q_sample</text>
+  <circle cx="185" cy="125" r="26" fill="#22c55e"/>
+  <text x="152" y="162" font-size="14" fill="#334155">clean x0</text>
+  <circle cx="500" cy="125" r="26" fill="#fca5a5"/>
+  <text x="478" y="162" font-size="14" fill="#334155">x_t</text>
+  <circle cx="800" cy="125" r="26" fill="#94a3b8"/>
+  <text x="772" y="162" font-size="14" fill="#334155">eps</text>
+  <line x1="215" y1="125" x2="468" y2="125" stroke="#dc2626" stroke-width="4" marker-end="url(#arr-red)"/>
+  <line x1="530" y1="125" x2="770" y2="125" stroke="#64748b" stroke-width="2" stroke-dasharray="6 6"/>
+  <text x="310" y="105" font-size="15" fill="#991b1b">add noise by schedule</text>
+  <text x="605" y="108" font-size="15" fill="#334155">target = eps</text>
+
+  <rect x="35" y="230" width="910" height="170" rx="18" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="60" y="265" font-size="23" font-weight="700" fill="#1e3a8a">Sampling: p_sample uses q_posterior</text>
+  <circle cx="165" cy="335" r="26" fill="#fca5a5"/>
+  <text x="142" y="372" font-size="14" fill="#334155">x_t</text>
+  <circle cx="350" cy="335" r="26" fill="#a78bfa"/>
+  <text x="318" y="372" font-size="14" fill="#334155">eps_hat</text>
+  <circle cx="535" cy="335" r="26" fill="#22c55e"/>
+  <text x="503" y="372" font-size="14" fill="#334155">x0_hat</text>
+  <circle cx="760" cy="335" r="26" fill="#93c5fd"/>
+  <text x="730" y="372" font-size="14" fill="#334155">x_(t-1)</text>
+
+  <line x1="195" y1="335" x2="320" y2="335" stroke="#2563eb" stroke-width="4" marker-end="url(#arr-blue)"/>
+  <line x1="380" y1="335" x2="505" y2="335" stroke="#2563eb" stroke-width="4" marker-end="url(#arr-blue)"/>
+  <line x1="565" y1="335" x2="730" y2="335" stroke="#2563eb" stroke-width="4" marker-end="url(#arr-blue)"/>
+  <text x="218" y="315" font-size="15" fill="#1e40af">model</text>
+  <text x="402" y="315" font-size="15" fill="#1e40af">predict_start_from_noise</text>
+  <text x="600" y="315" font-size="15" fill="#1e40af">q_posterior + noise</text>
+</svg>
+</div>
+</section>
+
+<section class="card">
+<h2>3. q_sample：forward 加 noise</h2>
+<p><code>q_sample</code> 是 training 時用的。它把 clean image <code>x0</code> 直接加 noise 成任意 timestep 的 <code>x_t</code>。</p>
+<div class="math">x_t = sqrt(alpha_bar_t) * x0 + sqrt(1 - alpha_bar_t) * eps</div>
+
+<div class="code-wrap">
+  <div class="code-title">q_sample</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">q_sample</span><span class="p">(</span><span class="n">x0</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">alpha_bar</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    q_sample = forward noising process.</span>
+
+<span class="sd">    Given clean image x0, create noisy image x_t.</span>
+
+<span class="sd">        q(x_t | x_0)</span>
+
+<span class="sd">    This is used during training.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">eps</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn_like</span><span class="p">(</span><span class="n">x0</span><span class="p">)</span>
+
+    <span class="n">alpha_bar_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha_bar</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">x0</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="n">x_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_bar_t</span><span class="p">)</span> <span class="o">*</span> <span class="n">x0</span> \
+        <span class="o">+</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span> <span class="o">*</span> <span class="n">eps</span>
+
+    <span class="k">return</span> <span class="n">x_t</span><span class="p">,</span> <span class="n">eps</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>4. q_posterior：已知 x0 和 x_t 時，x_(t-1) 的分佈</h2>
+<p><code>q_posterior</code> 算的是已知公式：</p>
+<div class="math">q(x_(t-1) | x_t, x0)</div>
+<p>Sampling 時沒有真實 <code>x0</code>，所以會用 model 估計出來的 <code>x0_hat</code> 代替。</p>
+
+<div class="code-wrap">
+  <div class="code-title">q_posterior</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">q_posterior</span><span class="p">(</span><span class="n">x0_hat</span><span class="p">,</span> <span class="n">x_t</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">beta</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">alpha_bar</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    q_posterior = known Gaussian posterior.</span>
+
+<span class="sd">        q(x_{t-1} | x_t, x_0)</span>
+
+<span class="sd">    In real sampling, we do not know true x0.</span>
+<span class="sd">    So we use x0_hat, the model-estimated clean image.</span>
+
+<span class="sd">    This function returns:</span>
+<span class="sd">        mean, posterior_var</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">beta_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">beta</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">x_t</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="n">alpha_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">x_t</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="n">alpha_bar_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha_bar</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">x_t</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="c1"># alpha_bar_{t-1}; for t=0, use 1.0.</span>
+    <span class="n">t_index</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">t_index</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">t_prev</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">full_like</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">t_index</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">alpha_bar_prev</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha_bar</span><span class="p">,</span> <span class="n">t_prev</span><span class="p">,</span> <span class="n">x_t</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">alpha_bar_prev</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">alpha_bar_t</span><span class="p">)</span>
+
+    <span class="n">coef_x0</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_bar_prev</span><span class="p">)</span> <span class="o">*</span> <span class="n">beta_t</span> \
+            <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span>
+
+    <span class="n">coef_xt</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_t</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_prev</span><span class="p">)</span> \
+            <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span>
+
+    <span class="n">mean</span> <span class="o">=</span> <span class="n">coef_x0</span> <span class="o">*</span> <span class="n">x0_hat</span> <span class="o">+</span> <span class="n">coef_xt</span> <span class="o">*</span> <span class="n">x_t</span>
+
+    <span class="n">posterior_var</span> <span class="o">=</span> <span class="n">beta_t</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_prev</span><span class="p">)</span> \
+                  <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">mean</span><span class="p">,</span> <span class="n">posterior_var</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>5. p_sample：真正 reverse sampling step</h2>
+<p><code>p_sample</code> 是 generation 時真正做的一步：從 <code>x_t</code> 走到 <code>x_(t-1)</code>。</p>
+<ol>
+<li>model predict <code>eps_hat</code></li>
+<li>用 <code>eps_hat</code> 反推 <code>x0_hat</code></li>
+<li>把 <code>x0_hat</code> 丟進 <code>q_posterior</code> 公式</li>
+<li>sample 出 <code>x_(t-1)</code></li>
+</ol>
+
+<div class="code-wrap">
+  <div class="code-title">p_sample</div>
+  <pre><code class="highlight"><span class="nd">@torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">p_sample</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x_t</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">beta</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">alpha_bar</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    p_sample = one learned reverse sampling step.</span>
+
+<span class="sd">        p_theta(x_{t-1} | x_t)</span>
+
+<span class="sd">    Flow:</span>
+<span class="sd">        1. model predicts eps_hat</span>
+<span class="sd">        2. use eps_hat to estimate x0_hat</span>
+<span class="sd">        3. plug x0_hat into q_posterior formula</span>
+<span class="sd">        4. sample x_{t-1}</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">alpha_bar_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha_bar</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">x_t</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="c1"># 1. Model predicts the noise inside current x_t.</span>
+    <span class="n">eps_hat</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x_t</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+
+    <span class="c1"># 2. Estimate clean image x0 from x_t and eps_hat.</span>
+    <span class="n">x0_hat</span> <span class="o">=</span> <span class="p">(</span><span class="n">x_t</span> <span class="o">-</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span> <span class="o">*</span> <span class="n">eps_hat</span><span class="p">)</span> \
+           <span class="o">/</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_bar_t</span><span class="p">)</span>
+
+    <span class="n">x0_hat</span> <span class="o">=</span> <span class="n">x0_hat</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+
+    <span class="c1"># 3. q_posterior gives the Gaussian distribution for x_{t-1}.</span>
+    <span class="n">mean</span><span class="p">,</span> <span class="n">posterior_var</span> <span class="o">=</span> <span class="n">q_posterior</span><span class="p">(</span>
+        <span class="n">x0_hat</span><span class="o">=</span><span class="n">x0_hat</span><span class="p">,</span>
+        <span class="n">x_t</span><span class="o">=</span><span class="n">x_t</span><span class="p">,</span>
+        <span class="n">t</span><span class="o">=</span><span class="n">t</span><span class="p">,</span>
+        <span class="n">beta</span><span class="o">=</span><span class="n">beta</span><span class="p">,</span>
+        <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span>
+        <span class="n">alpha_bar</span><span class="o">=</span><span class="n">alpha_bar</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="c1"># 4. Sample from that Gaussian.</span>
+    <span class="k">if</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">noise</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn_like</span><span class="p">(</span><span class="n">x_t</span><span class="p">)</span>
+        <span class="n">x_prev</span> <span class="o">=</span> <span class="n">mean</span> <span class="o">+</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">posterior_var</span><span class="p">)</span> <span class="o">*</span> <span class="n">noise</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">x_prev</span> <span class="o">=</span> <span class="n">mean</span>
+
+    <span class="k">return</span> <span class="n">x_prev</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>6. 你貼的 DDPM sampler：加上對應註解</h2>
+<p>下面這份就是你貼的 code，加上註解標出 <code>q_sample</code>、<code>q_posterior</code>、<code>p_sample</code> 分別在哪裡。</p>
+
+<div class="code-wrap">
+  <div class="code-title">ANNOTATED DDPM SAMPLER</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+
+<span class="nd">@torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">sample_diffusion_ddpm</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">beta</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">alpha_bar</span><span class="p">,</span> <span class="n">device</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Full DDPM sampling loop.</span>
+
+<span class="sd">    This whole function repeatedly applies p_sample:</span>
+
+<span class="sd">        x_T -&gt; x_{T-1} -&gt; x_{T-2} -&gt; ... -&gt; x_0</span>
+
+<span class="sd">    Important naming:</span>
+<span class="sd">        q_sample:</span>
+<span class="sd">            forward noising process, used in training, x0 -&gt; x_t</span>
+
+<span class="sd">        q_posterior:</span>
+<span class="sd">            known formula q(x_{t-1} | x_t, x0)</span>
+
+<span class="sd">        p_sample:</span>
+<span class="sd">            learned reverse step p_theta(x_{t-1} | x_t)</span>
+<span class="sd">            It uses model prediction + q_posterior formula.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">B</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">T</span> <span class="o">=</span> <span class="n">beta</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Sampling starts from pure Gaussian noise x_T.</span>
+    <span class="c1"># This is NOT q_sample.</span>
+    <span class="c1">#</span>
+    <span class="c1"># q_sample is used during training to create x_t from clean x0.</span>
+    <span class="c1"># Here, during generation, we start directly from x_T ~ N(0, I).</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Reverse diffusion loop:</span>
+    <span class="c1">#     t = T-1, T-2, ..., 0</span>
+    <span class="c1">#</span>
+    <span class="c1"># Each iteration below is one p_sample step:</span>
+    <span class="c1">#     p_theta(x_{t-1} | x_t)</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">T</span><span class="p">)):</span>
+        <span class="c1"># Batch timestep tensor.</span>
+        <span class="c1"># Shape: [B]</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">B</span><span class="p">,),</span> <span class="n">i</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+
+        <span class="c1"># ------------------------------------------------------------------</span>
+        <span class="c1"># Extract schedule coefficients for current timestep.</span>
+        <span class="c1">#</span>
+        <span class="c1"># These coefficients are used by q_posterior:</span>
+        <span class="c1">#     q(x_{t-1} | x_t, x0)</span>
+        <span class="c1">#</span>
+        <span class="c1"># In sampling, true x0 is unknown, so later we use x0_hat.</span>
+        <span class="c1"># ------------------------------------------------------------------</span>
+        <span class="n">beta_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">beta</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">alpha_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">alpha_bar_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha_bar</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+        <span class="c1"># ------------------------------------------------------------------</span>
+        <span class="c1"># Need alpha_bar_{t-1} for q_posterior.</span>
+        <span class="c1">#</span>
+        <span class="c1"># For t = 0, there is no previous timestep, so use 1.0.</span>
+        <span class="c1"># This corresponds to clean image level.</span>
+        <span class="c1"># ------------------------------------------------------------------</span>
+        <span class="k">if</span> <span class="n">i</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">t_prev</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">B</span><span class="p">,),</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+            <span class="n">alpha_bar_prev</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha_bar</span><span class="p">,</span> <span class="n">t_prev</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">alpha_bar_prev</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">alpha_bar_t</span><span class="p">)</span>
+
+        <span class="c1"># ==================================================================</span>
+        <span class="c1"># p_sample Step 1:</span>
+        <span class="c1"># Model predicts eps_hat, the noise component inside current x_t.</span>
+        <span class="c1">#</span>
+        <span class="c1"># This model was trained using q_sample:</span>
+        <span class="c1">#     x_t = sqrt(alpha_bar_t) * x0</span>
+        <span class="c1">#         + sqrt(1 - alpha_bar_t) * eps</span>
+        <span class="c1">#     model(x_t, t) -&gt; eps</span>
+        <span class="c1"># ==================================================================</span>
+        <span class="n">eps_hat</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+
+        <span class="c1"># ==================================================================</span>
+        <span class="c1"># p_sample Step 2:</span>
+        <span class="c1"># Estimate clean image x0_hat from current x_t and predicted eps_hat.</span>
+        <span class="c1">#</span>
+        <span class="c1"># From q_sample formula:</span>
+        <span class="c1">#     x_t = sqrt(alpha_bar_t) * x0</span>
+        <span class="c1">#         + sqrt(1 - alpha_bar_t) * eps</span>
+        <span class="c1">#</span>
+        <span class="c1"># Solve for x0:</span>
+        <span class="c1">#     x0_hat = (x_t - sqrt(1 - alpha_bar_t) * eps_hat)</span>
+        <span class="c1">#              / sqrt(alpha_bar_t)</span>
+        <span class="c1"># ==================================================================</span>
+        <span class="n">x0_hat</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span> <span class="o">*</span> <span class="n">eps_hat</span><span class="p">)</span> \
+               <span class="o">/</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_bar_t</span><span class="p">)</span>
+
+        <span class="c1"># Optional but common: keep predicted image in valid image range.</span>
+        <span class="n">x0_hat</span> <span class="o">=</span> <span class="n">x0_hat</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+
+        <span class="c1"># ==================================================================</span>
+        <span class="c1"># q_posterior formula:</span>
+        <span class="c1"># Compute posterior mean of:</span>
+        <span class="c1">#</span>
+        <span class="c1">#     q(x_{t-1} | x_t, x0_hat)</span>
+        <span class="c1">#</span>
+        <span class="c1"># This is called &quot;q&quot; because the formula is known from the forward</span>
+        <span class="c1"># diffusion process. It is not learned.</span>
+        <span class="c1">#</span>
+        <span class="c1"># The only learned part is x0_hat, because it came from model eps_hat.</span>
+        <span class="c1"># ==================================================================</span>
+        <span class="n">coef_x0</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_bar_prev</span><span class="p">)</span> <span class="o">*</span> <span class="n">beta_t</span> \
+                <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span>
+
+        <span class="n">coef_xt</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_t</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_prev</span><span class="p">)</span> \
+                <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span>
+
+        <span class="n">mean</span> <span class="o">=</span> <span class="n">coef_x0</span> <span class="o">*</span> <span class="n">x0_hat</span> <span class="o">+</span> <span class="n">coef_xt</span> <span class="o">*</span> <span class="n">x</span>
+
+        <span class="c1"># ==================================================================</span>
+        <span class="c1"># q_posterior variance:</span>
+        <span class="c1">#</span>
+        <span class="c1">#     Var[q(x_{t-1} | x_t, x0_hat)]</span>
+        <span class="c1">#</span>
+        <span class="c1"># This tells us how much random noise to add for the DDPM reverse step.</span>
+        <span class="c1"># ==================================================================</span>
+        <span class="k">if</span> <span class="n">i</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">posterior_var</span> <span class="o">=</span> <span class="n">beta_t</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_prev</span><span class="p">)</span> \
+                          <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span>
+
+            <span class="c1"># ==================================================================</span>
+            <span class="c1"># p_sample Step 3:</span>
+            <span class="c1"># Sample x_{t-1} from the Gaussian posterior:</span>
+            <span class="c1">#</span>
+            <span class="c1">#     x_{t-1} = mean + sqrt(posterior_var) * noise</span>
+            <span class="c1">#</span>
+            <span class="c1"># This is why DDPM sampling is stochastic.</span>
+            <span class="c1"># ==================================================================</span>
+            <span class="n">noise</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn_like</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">mean</span> <span class="o">+</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">posterior_var</span><span class="p">)</span> <span class="o">*</span> <span class="n">noise</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># Final step: no more noise should be added.</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">mean</span>
+
+    <span class="k">return</span> <span class="n">x</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>7. 最後記法</h2>
+
+<div class="code-wrap">
+  <div class="code-title">CHEAT SHEET</div>
+  <pre><code>q_sample:
+    clean x0 -&gt; noisy x_t
+    Used in training.
+    No model involved.
+
+q_posterior:
+    x0 + x_t -&gt; distribution of x_(t-1)
+    Known math formula from forward diffusion.
+    During sampling, use x0_hat instead of true x0.
+
+p_sample:
+    x_t -&gt; x_(t-1)
+    Uses model prediction.
+    Internally:
+        eps_hat = model(x_t, t)
+        x0_hat = predict_start_from_noise(x_t, eps_hat)
+        mean, var = q_posterior(x0_hat, x_t, t)
+        x_prev = mean + sqrt(var) * noise</code></pre>
+</div>
+
+</section>
+
+<div class="footer">Standalone offline HTML study note.</div>
+</div>
+</body>
+</html>

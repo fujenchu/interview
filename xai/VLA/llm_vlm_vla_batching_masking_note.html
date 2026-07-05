@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM / VLM / VLA Batching and Masking Note</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#fff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#7c3aed; --code-bg:#0b1020; --code-head:#111827;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;
+}
+.page { max-width:1120px; margin:0 auto; padding:32px 18px 80px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#f5f3ff,#fff); }
+h1 { font-size:38px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:27px; line-height:1.25; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h3 { font-size:21px; margin:22px 0 8px; }
+p { margin:12px 0; }
+ul,ol { padding-left:24px; }
+li { margin:6px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0;
+}
+.code-wrap {
+  margin:16px 0; background:var(--code-bg); border-radius:14px; overflow:hidden;
+  border:1px solid rgba(148,163,184,.35); box-shadow:0 10px 24px rgba(15,23,42,.16);
+}
+.code-title {
+  height:34px; display:flex; align-items:center; padding:0 14px;
+  font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  letter-spacing:.08em; color:#cbd5e1; background:var(--code-head); border-bottom:1px solid rgba(148,163,184,.25);
+}
+pre { margin:0; padding:16px 18px; overflow-x:auto; background:var(--code-bg); color:#e5e7eb; border-radius:12px; }
+pre code {
+  display:block; white-space:pre; tab-size:4;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; color:#e5e7eb; background:transparent;
+}
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:15px; }
+th,td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; text-align:left; }
+th { background:#f1f5f9; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; }
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; }
+.warn { background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; padding:12px 14px; }
+.pill { display:inline-block; background:#ede9fe; color:#5b21b6; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:800; margin:3px 4px 3px 0; }
+.footer { color:var(--muted); font-size:13px; margin-top:24px; }
+.highlight .k, .highlight .kn, .highlight .kd, .highlight .kc, .highlight .ow { color:#60a5fa; font-weight:700; }
+.highlight .nf, .highlight .fm { color:#a78bfa; font-weight:700; }
+.highlight .nn, .highlight .nc { color:#34d399; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sd { color:#fbbf24; }
+.highlight .c, .highlight .c1, .highlight .cm { color:#94a3b8; font-style:italic; }
+.highlight .mi, .highlight .mf { color:#f472b6; }
+.highlight .o { color:#cbd5e1; }
+.highlight .nb, .highlight .bp { color:#2dd4bf; }
+.highlight .n { color:#e5e7eb; }
+.highlight .p { color:#cbd5e1; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>LLM / VLM / VLA Batching & Masking：面試整理</h1>
+<p>統一使用 <code>[B, N, D]</code> 記法。重點：padding + causal mask、packed sequence mask 的觀念、bucketing 的原因、以及 VLA image/action/text 的完整例子。</p>
+<div>
+<span class="pill">[B, N, D]</span>
+<span class="pill">padding mask</span>
+<span class="pill">causal mask</span>
+<span class="pill">packed sequence</span>
+<span class="pill">bucketing</span>
+<span class="pill">VLA</span>
+<span class="pill">image + action full attention</span>
+<span class="pill">text causal</span>
+</div>
+</section>
+
+<section class="card">
+<h2>1. Batch 裡有 padding：combine causal + padding</h2>
+<p>LLM/VLM/VLA 的 hidden states 通常是：</p>
+<div class="math">x: [B, N, D]</div>
+<p>Self-attention scores 是：</p>
+<div class="math">scores: [B, heads, N, N]</div>
+
+<p>如果 batch 裡每條 sequence 長度不同，需要 pad 到同一個 <code>N</code>：</p>
+<div class="math">attention_mask: [B, N], 1 = real token, 0 = pad token</div>
+
+<div class="note">
+Decoder-only LLM 需要 causal mask；padding token 不能被 attend。所以 final mask 是：<br>
+<code>final_mask = causal_mask AND key_padding_mask</code>
+</div>
+
+<h3>Toy example</h3>
+<pre><code>input_ids:
+seq1: [A  B  C  D]
+seq2: [E  F  PAD PAD]
+seq3: [G  H  I   PAD]
+
+attention_mask:
+seq1: [1 1 1 1]
+seq2: [1 1 0 0]
+seq3: [1 1 1 0]</code></pre>
+
+<p>對 <code>seq2 = [E F PAD PAD]</code>，causal + padding 後：</p>
+<pre><code>        key →
+query↓  E   F   PAD PAD
+E       1   0    0   0
+F       1   1    0   0
+PAD     1   1    0   0
+PAD     1   1    0   0</code></pre>
+
+<div class="warn">
+PAD query 的 output 通常不重要，因為 labels / loss 也會 ignore 掉 PAD positions。
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">CAUSAL + PADDING MASK</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">make_causal_padding_mask</span><span class="p">(</span><span class="n">attention_mask</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Combine causal mask + padding mask.</span>
+
+<span class="sd">    attention_mask:</span>
+<span class="sd">        [B, N]</span>
+<span class="sd">        1 = real token</span>
+<span class="sd">        0 = padding token</span>
+
+<span class="sd">    returns:</span>
+<span class="sd">        [B, 1, N, N]</span>
+<span class="sd">        True = can attend</span>
+<span class="sd">        False = masked out</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">B</span><span class="p">,</span> <span class="n">N</span> <span class="o">=</span> <span class="n">attention_mask</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">attention_mask</span><span class="o">.</span><span class="n">device</span>
+
+    <span class="c1"># Causal mask:</span>
+    <span class="c1"># query i can attend to key j only if j &lt;= i.</span>
+    <span class="n">causal</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tril</span><span class="p">(</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bool</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">causal</span> <span class="o">=</span> <span class="n">causal</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>   <span class="c1"># [1, 1, N, N]</span>
+
+    <span class="c1"># Key padding mask:</span>
+    <span class="c1"># any query should not attend to PAD keys.</span>
+    <span class="n">key_not_pad</span> <span class="o">=</span> <span class="n">attention_mask</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">bool</span><span class="p">()</span>
+    <span class="c1"># [B, 1, 1, N]</span>
+
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">causal</span> <span class="o">&amp;</span> <span class="n">key_not_pad</span>
+    <span class="c1"># [B, 1, N, N]</span>
+
+    <span class="k">return</span> <span class="n">mask</span>
+</code></pre>
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">APPLY MASK TO ATTENTION SCORES</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">apply_attention_mask</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">attn_mask</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    scores:</span>
+<span class="sd">        [B, heads, N, N]</span>
+
+<span class="sd">    attn_mask:</span>
+<span class="sd">        [B, 1, N, N]</span>
+<span class="sd">        True = can attend</span>
+<span class="sd">        False = masked out</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">scores</span><span class="o">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="o">~</span><span class="n">attn_mask</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;-inf&quot;</span><span class="p">))</span>
+    <span class="n">attn</span> <span class="o">=</span> <span class="n">scores</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">attn</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>2. Packed sequence 的正確 mask：只需要懂觀念</h2>
+<p>為了減少 padding 浪費，training 時常會把很多短文本 pack 到同一條 sequence：</p>
+
+<div class="math">packed sequence: [A B C EOS | E F EOS | G H I EOS]</div>
+
+<p>這其實包含三個不同 sample / document：</p>
+<div class="math">segment_ids: [0 0 0 0 | 1 1 1 | 2 2 2 2]</div>
+
+<div class="warn">
+如果直接用普通 lower-triangular causal mask，第二段 <code>E F</code> 可以 attend 到第一段 <code>A B C</code>，第三段也能 attend 到前兩段。這通常是不對的，因為它們是 unrelated samples。
+</div>
+
+<p>正確規則：</p>
+<div class="math">token i can attend token j iff j &lt;= i and segment_id[i] == segment_id[j]</div>
+
+<p>所以整體 mask 不是一個完整下三角，而是 <b>block-diagonal causal mask</b>：</p>
+
+<pre><code>[ causal block 0             0            ]
+[ 0            causal block  0            ]
+[ 0            0             causal block ]</code></pre>
+
+<div class="good">
+面試講法：For packed sequences, I track segment ids. A token can only attend to previous tokens inside the same packed segment, not earlier unrelated documents.
+</div>
+</section>
+
+<section class="card">
+<h2>3. 為什麼要 bucketing？</h2>
+<p>如果 batch size 是 512，但 sequence length 差很多，padding 會很浪費。</p>
+
+<div class="math">lengths = [20, 30, 25, 4096]</div>
+
+<p>如果這些放同一個 batch，全部要 pad 到 4096。大量 compute 都浪費在 PAD token 上。</p>
+
+<div class="good">
+Bucketing 的意思是：把長度接近的 samples 放到同一個 batch，或者用 token-budget batching。
+</div>
+
+<table>
+<thead>
+<tr><th>方法</th><th>意思</th><th>好處</th></tr>
+</thead>
+<tbody>
+<tr><td>Length bucketing</td><td>短文本跟短文本放一起，長文本跟長文本放一起</td><td>減少 padding</td></tr>
+<tr><td>Dynamic padding</td><td>每個 batch pad 到該 batch 的 max length，不是全 dataset max length</td><td>簡單有效</td></tr>
+<tr><td>Token-budget batching</td><td>不是固定 sample 數，而是固定總 token 數</td><td>GPU memory 更穩定</td></tr>
+<tr><td>Packing</td><td>把多個短 sequence pack 成一個長 sequence</td><td>幾乎消除 padding，但 mask 更複雜</td></tr>
+</tbody>
+</table>
+
+<div class="math">max_tokens_per_batch ≈ B * N</div>
+</section>
+
+<section class="card">
+<h2>4. VLA 完整例子：image + action full attention, text causal</h2>
+
+<p>假設我們要做一個 toy VLA / multimodal transformer。輸入包含：</p>
+
+<table>
+<thead>
+<tr><th>Modality</th><th>來源</th><th>Embedding shape</th></tr>
+</thead>
+<tbody>
+<tr><td>Image</td><td>vision encoder / patch encoder</td><td><code>image_emb: [B, N_img, D]</code></td></tr>
+<tr><td>Action</td><td>discretized action tokens 或 continuous action projector</td><td><code>action_emb: [B, N_action, D]</code></td></tr>
+<tr><td>Text</td><td>tokenizer + embedding</td><td><code>text_emb: [B, N_text, D]</code></td></tr>
+</tbody>
+</table>
+
+<p>這裡使用的 sequence order：</p>
+<div class="math">[IMG_START] image tokens [IMG_END] [ACTION_START] action tokens [ACTION_END] [TEXT_START] text tokens [TEXT_END]</div>
+
+<p>Masking policy：</p>
+<div class="math">image + action full attention</div>
+<div class="math">text attends to image/action prefix and previous text tokens causally</div>
+<div class="math">image/action cannot attend to text</div>
+
+<h3>Toy sequence</h3>
+<pre><code>0 IMG_START
+1 I0
+2 I1
+3 IMG_END
+4 ACTION_START
+5 A0
+6 A1
+7 ACTION_END
+8 TEXT_START
+9 T0
+10 T1
+11 TEXT_END</code></pre>
+
+<p>Prefix = image + action positions <code>0..7</code>，Text block = positions <code>8..11</code>。</p>
+
+<pre><code>        key →
+query↓  0 1 2 3 4 5 6 7 8 9 10 11
+0 IMG   1 1 1 1 1 1 1 1 0 0 0  0
+1 I0    1 1 1 1 1 1 1 1 0 0 0  0
+2 I1    1 1 1 1 1 1 1 1 0 0 0  0
+3 IMG   1 1 1 1 1 1 1 1 0 0 0  0
+4 ACT   1 1 1 1 1 1 1 1 0 0 0  0
+5 A0    1 1 1 1 1 1 1 1 0 0 0  0
+6 A1    1 1 1 1 1 1 1 1 0 0 0  0
+7 ACT   1 1 1 1 1 1 1 1 0 0 0  0
+8 TXT   1 1 1 1 1 1 1 1 1 0 0  0
+9 T0    1 1 1 1 1 1 1 1 1 1 0  0
+10 T1   1 1 1 1 1 1 1 1 1 1 1  0
+11 TXT  1 1 1 1 1 1 1 1 1 1 1  1</code></pre>
+
+<div class="note">
+這就是 prefix-LM style mask 的變體：prefix full attention，後面的 text causal。這裡 prefix 是 image + action。
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">TOY VLA INPUT + MASK BUILDER</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ToyVLAInputBuilder</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Toy VLA example before transformer.</span>
+
+<span class="sd">    We build a sequence:</span>
+
+<span class="sd">        [IMG_START]</span>
+<span class="sd">        image tokens</span>
+<span class="sd">        [IMG_END]</span>
+<span class="sd">        [ACTION_START]</span>
+<span class="sd">        action tokens</span>
+<span class="sd">        [ACTION_END]</span>
+<span class="sd">        [TEXT_START]</span>
+<span class="sd">        text tokens</span>
+<span class="sd">        [TEXT_END]</span>
+
+<span class="sd">    Policy requested here:</span>
+<span class="sd">        image + action full attention</span>
+<span class="sd">        text causal</span>
+
+<span class="sd">    Final transformer input:</span>
+<span class="sd">        x: [B, N, D]</span>
+<span class="sd">        attn_mask: [B, 1, N, N]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">vocab_size</span><span class="p">,</span>
+        <span class="n">action_vocab_size</span><span class="p">,</span>
+        <span class="n">vision_dim</span><span class="p">,</span>
+        <span class="n">hidden_dim</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">hidden_dim</span> <span class="o">=</span> <span class="n">hidden_dim</span>
+
+        <span class="c1"># Pretend these exist in real systems.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">text_embedding</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">action_embedding</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">(</span><span class="n">action_vocab_size</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">image_projector</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">vision_dim</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">)</span>
+
+        <span class="c1"># Learned special tokens.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">img_start</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">img_end</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">action_start</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">action_end</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">text_start</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">text_end</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+
+        <span class="c1"># Optional modality/type embeddings.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">image_type</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">action_type</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">text_type</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">expand_special</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">,</span> <span class="n">B</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">token</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_dim</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image_feats</span><span class="p">,</span> <span class="n">action_ids</span><span class="p">,</span> <span class="n">text_ids</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        image_feats:</span>
+<span class="sd">            [B, N_img, D_vision]</span>
+<span class="sd">            Example: output of vision encoder / patch encoder</span>
+
+<span class="sd">        action_ids:</span>
+<span class="sd">            [B, N_action]</span>
+<span class="sd">            Example: discretized robot actions</span>
+
+<span class="sd">        text_ids:</span>
+<span class="sd">            [B, N_text]</span>
+<span class="sd">            Example: tokenizer output</span>
+
+<span class="sd">        returns:</span>
+<span class="sd">            x: [B, N, D]</span>
+<span class="sd">            attn_mask: [B, 1, N, N]</span>
+<span class="sd">            labels: [B, N]</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">B</span> <span class="o">=</span> <span class="n">image_feats</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">device</span> <span class="o">=</span> <span class="n">image_feats</span><span class="o">.</span><span class="n">device</span>
+
+        <span class="c1"># 1. Convert each modality to hidden dim D.</span>
+        <span class="n">img</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">image_projector</span><span class="p">(</span><span class="n">image_feats</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">image_type</span>
+        <span class="n">act</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_embedding</span><span class="p">(</span><span class="n">action_ids</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_type</span>
+        <span class="n">txt</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">text_embedding</span><span class="p">(</span><span class="n">text_ids</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">text_type</span>
+
+        <span class="c1"># 2. Add special tokens.</span>
+        <span class="n">img_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_special</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">img_start</span><span class="p">,</span> <span class="n">B</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">image_type</span>
+        <span class="n">img_end</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_special</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">img_end</span><span class="p">,</span> <span class="n">B</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">image_type</span>
+
+        <span class="n">action_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_special</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">action_start</span><span class="p">,</span> <span class="n">B</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_type</span>
+        <span class="n">action_end</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_special</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">action_end</span><span class="p">,</span> <span class="n">B</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_type</span>
+
+        <span class="n">text_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_special</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">text_start</span><span class="p">,</span> <span class="n">B</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">text_type</span>
+        <span class="n">text_end</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_special</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">text_end</span><span class="p">,</span> <span class="n">B</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">text_type</span>
+
+        <span class="c1"># 3. Concatenate into one transformer sequence.</span>
+        <span class="c1"># Order: image block, action block, text block.</span>
+        <span class="c1"># Policy: image + action full attention, text causal.</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="n">img_start</span><span class="p">,</span>
+                <span class="n">img</span><span class="p">,</span>
+                <span class="n">img_end</span><span class="p">,</span>
+                <span class="n">action_start</span><span class="p">,</span>
+                <span class="n">act</span><span class="p">,</span>
+                <span class="n">action_end</span><span class="p">,</span>
+                <span class="n">text_start</span><span class="p">,</span>
+                <span class="n">txt</span><span class="p">,</span>
+                <span class="n">text_end</span><span class="p">,</span>
+            <span class="p">],</span>
+            <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="c1"># x: [B, N, D]</span>
+
+        <span class="n">N_img</span> <span class="o">=</span> <span class="n">img</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">N_action</span> <span class="o">=</span> <span class="n">act</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">N_text</span> <span class="o">=</span> <span class="n">txt</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="c1"># Segment lengths including special tokens.</span>
+        <span class="n">image_block_len</span> <span class="o">=</span> <span class="n">N_img</span> <span class="o">+</span> <span class="mi">2</span>
+        <span class="n">action_block_len</span> <span class="o">=</span> <span class="n">N_action</span> <span class="o">+</span> <span class="mi">2</span>
+        <span class="n">text_block_len</span> <span class="o">=</span> <span class="n">N_text</span> <span class="o">+</span> <span class="mi">2</span>
+
+        <span class="n">prefix_len</span> <span class="o">=</span> <span class="n">image_block_len</span> <span class="o">+</span> <span class="n">action_block_len</span>
+        <span class="n">total_N</span> <span class="o">=</span> <span class="n">prefix_len</span> <span class="o">+</span> <span class="n">text_block_len</span>
+
+        <span class="c1"># 4. Build attention mask.</span>
+        <span class="c1"># image+action prefix:</span>
+        <span class="c1">#   full attention inside prefix</span>
+        <span class="c1"># text:</span>
+        <span class="c1">#   attend to all prefix tokens</span>
+        <span class="c1">#   causal inside text block</span>
+        <span class="c1"># image/action cannot attend to text.</span>
+        <span class="n">base_mask</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
+            <span class="n">total_N</span><span class="p">,</span>
+            <span class="n">total_N</span><span class="p">,</span>
+            <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bool</span><span class="p">,</span>
+            <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="c1"># Prefix full attention: image + action.</span>
+        <span class="n">base_mask</span><span class="p">[:</span><span class="n">prefix_len</span><span class="p">,</span> <span class="p">:</span><span class="n">prefix_len</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+
+        <span class="c1"># Text attends to all prefix tokens.</span>
+        <span class="n">base_mask</span><span class="p">[</span><span class="n">prefix_len</span><span class="p">:,</span> <span class="p">:</span><span class="n">prefix_len</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+
+        <span class="c1"># Text causal within text block.</span>
+        <span class="n">text_causal</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tril</span><span class="p">(</span>
+            <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span>
+                <span class="n">text_block_len</span><span class="p">,</span>
+                <span class="n">text_block_len</span><span class="p">,</span>
+                <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bool</span><span class="p">,</span>
+                <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">base_mask</span><span class="p">[</span><span class="n">prefix_len</span><span class="p">:,</span> <span class="n">prefix_len</span><span class="p">:]</span> <span class="o">=</span> <span class="n">text_causal</span>
+
+        <span class="n">attn_mask</span> <span class="o">=</span> <span class="n">base_mask</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">total_N</span><span class="p">,</span> <span class="n">total_N</span><span class="p">)</span>
+
+        <span class="c1"># 5. Labels / loss mask.</span>
+        <span class="c1"># This depends on the objective.</span>
+        <span class="c1"># Here, suppose we train text generation only.</span>
+        <span class="c1"># In action-generation VLA, compute loss on action tokens instead.</span>
+        <span class="n">labels</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">full</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">total_N</span><span class="p">),</span>
+            <span class="o">-</span><span class="mi">100</span><span class="p">,</span>
+            <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">,</span>
+            <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">text_start_idx</span> <span class="o">=</span> <span class="n">prefix_len</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">text_end_idx</span> <span class="o">=</span> <span class="n">prefix_len</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">N_text</span>
+        <span class="n">labels</span><span class="p">[:,</span> <span class="n">text_start_idx</span><span class="p">:</span><span class="n">text_end_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">text_ids</span>
+
+        <span class="k">return</span> <span class="n">x</span><span class="p">,</span> <span class="n">attn_mask</span><span class="p">,</span> <span class="n">labels</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>5. Tokenizer / embedding 常見做法：面試官問時怎麼答</h2>
+
+<table>
+<thead>
+<tr><th>Modality</th><th>常見做法</th><th>面試講法</th></tr>
+</thead>
+<tbody>
+<tr><td>Text</td><td>BPE / SentencePiece / WordPiece tokenizer + token embedding</td><td><code>text_ids: [B, N_text] → text_embedding → [B, N_text, D]</code></td></tr>
+<tr><td>Image</td><td>ViT patch embedding / CNN / pre-trained vision encoder / CLIP vision tower</td><td><code>image: [B,3,H,W] → vision_encoder → [B,N_img,D_vision] → projector → [B,N_img,D]</code></td></tr>
+<tr><td>Action discrete</td><td>bin continuous actions into tokens, then action embedding</td><td><code>action_ids: [B,N_action] → action_embedding → [B,N_action,D]</code></td></tr>
+<tr><td>Action continuous</td><td>MLP project continuous action values</td><td><code>actions: [B,N_action,A] → action_mlp → [B,N_action,D]</code></td></tr>
+<tr><td>Special tokens</td><td>learned embeddings like <code>IMG_START</code>, <code>TEXT_START</code>, <code>ACTION_START</code></td><td>mark modality boundaries</td></tr>
+<tr><td>Modality embedding</td><td>add image/text/action type embedding</td><td>tell model which modality each token belongs to</td></tr>
+</tbody>
+</table>
+
+<div class="good">
+面試可以說：I would convert every modality into model-dimension embeddings <code>[B,N,D]</code>, add special tokens and optional modality/type embeddings, concatenate them, then build an attention mask based on which modalities are allowed to attend to which positions.
+</div>
+</section>
+
+<section class="card">
+<h2>6. 面試 30 秒回答</h2>
+<p>
+For variable-length LLM data, I would tokenize examples, bucket by length or use token-budget batching, dynamically pad within the batch, and combine a causal mask with a padding mask. The tensor before the transformer is usually <code>[B,N,D]</code>, and the attention scores are <code>[B,heads,N,N]</code>. For packed sequences, a plain lower-triangular mask is wrong because different packed documents could attend to each other, so I would use segment ids and a block-causal mask.
+</p>
+<p>
+For VLA, I would convert image, text, and action into embeddings with the same hidden dimension <code>D</code>, add special tokens and modality embeddings, concatenate them into one sequence, and then define a custom attention mask. For example, if image and action should have full attention while text is causal, the image/action prefix gets full attention, text attends to the prefix and previous text tokens, and image/action tokens cannot attend to future text tokens.
+</p>
+</section>
+
+<div class="footer">Generated as a standalone offline HTML interview note.</div>
+
+</div>
+</body>
+</html>

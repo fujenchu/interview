@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffusion V-Prediction + CFG Explained</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#fff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#7c3aed; --code-bg:#0b1020; --code-head:#111827;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;
+}
+.page { max-width:1120px; margin:0 auto; padding:32px 18px 80px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#f5f3ff,#fff); }
+h1 { font-size:38px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:27px; line-height:1.25; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h3 { font-size:21px; margin:22px 0 8px; }
+p { margin:12px 0; }
+ul,ol { padding-left:24px; }
+li { margin:6px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0;
+}
+.code-wrap {
+  margin:16px 0; background:var(--code-bg); border-radius:14px; overflow:hidden;
+  border:1px solid rgba(148,163,184,.35); box-shadow:0 10px 24px rgba(15,23,42,.16);
+}
+.code-title {
+  height:34px; display:flex; align-items:center; padding:0 14px;
+  font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  letter-spacing:.08em; color:#cbd5e1; background:var(--code-head); border-bottom:1px solid rgba(148,163,184,.25);
+}
+pre { margin:0; padding:16px 18px; overflow-x:auto; background:var(--code-bg); }
+pre code {
+  display:block; white-space:pre; tab-size:4;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; color:#e5e7eb; background:transparent;
+}
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:15px; }
+th,td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; text-align:left; }
+th { background:#f1f5f9; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; }
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; }
+.warn { background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; padding:12px 14px; }
+.svgbox { width:100%; overflow-x:auto; margin:14px 0; border:1px solid var(--border); border-radius:14px; background:#fff; }
+svg { max-width:100%; height:auto; display:block; }
+.pill { display:inline-block; background:#ede9fe; color:#5b21b6; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:800; margin:3px 4px 3px 0; }
+.footer { color:var(--muted); font-size:13px; margin-top:24px; }
+
+/* Pygments high-contrast dark theme */
+.highlight .k, .highlight .kn, .highlight .kd, .highlight .kc, .highlight .ow { color:#60a5fa; font-weight:700; }
+.highlight .nf, .highlight .fm { color:#a78bfa; font-weight:700; }
+.highlight .nn, .highlight .nc { color:#34d399; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sd { color:#fbbf24; }
+.highlight .c, .highlight .c1, .highlight .cm { color:#94a3b8; font-style:italic; }
+.highlight .mi, .highlight .mf { color:#f472b6; }
+.highlight .o { color:#cbd5e1; }
+.highlight .nb, .highlight .bp { color:#2dd4bf; }
+.highlight .n { color:#e5e7eb; }
+.highlight .p { color:#cbd5e1; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>Diffusion V-Prediction + CFG：意義、好處、公式用途</h1>
+<p>這版把 v-prediction 的直覺和 CFG 的意義整合在一起。v-prediction 只放公式和解釋；code 只放 CFG 相關。</p>
+<div>
+<span class="pill">v-prediction meaning</span>
+<span class="pill">v-prediction benefit</span>
+<span class="pill">CFG meaning</span>
+<span class="pill">CFG formula</span>
+<span class="pill">CFG code only</span>
+</div>
+</section>
+
+<section class="card">
+<h2>1. 最短結論</h2>
+<div class="good">
+<b>v-prediction：</b>不是 flow matching。它只是 diffusion 裡的一種 prediction target，把 <code>x0</code> 和 <code>eps</code> 重新換座標，讓不同 noise level 下的 target 比較 balanced。<br><br>
+<b>CFG：</b>不是新的模型結構。它是在 inference 時把 conditional prediction 往 prompt 方向放大，讓生成結果更聽 condition。
+</div>
+</section>
+
+<section class="card">
+<h2>2. v-prediction 到底在 predict 什麼？</h2>
+<p>Diffusion 的 noisy sample 是：</p>
+<div class="math">x_t = a x0 + b eps</div>
+<div class="math">a = sqrt(alpha_bar_t), b = sqrt(1 - alpha_bar_t)</div>
+
+<p>v-prediction 的 target 是：</p>
+<div class="math">v = a eps - b x0</div>
+
+<div class="note">
+你可以把 <code>x_t</code> 當成「現在的 noisy sample 在哪裡」，把 <code>v</code> 當成「沿著 signal/noise mixing 軌跡的切線方向」。它有 velocity 的直覺，但不是 flow matching 的 ODE velocity。
+</div>
+
+<h3>為什麼說它是座標轉換？</h3>
+<p>因為 <code>a² + b² = 1</code>，所以 <code>(x_t, v)</code> 可以看成 <code>(x0, eps)</code> 的一個 rotation-like reparameterization。</p>
+
+<div class="math">x_t = a x0 + b eps</div>
+<div class="math">v = -b x0 + a eps</div>
+
+<p>因此 model predict 出 <code>v</code> 後，可以轉回 <code>x0_hat</code> 和 <code>eps_hat</code>：</p>
+
+<div class="math">x0_hat = a x_t - b v</div>
+<div class="math">eps_hat = b x_t + a v</div>
+
+<div class="good">
+所以 v-prediction 的用途不是「直接拿 v 生成」，而是：<br>
+<code>predict v → recover x0_hat / eps_hat → scheduler update x_t to x_{t-1}</code>
+</div>
+</section>
+
+<section class="card">
+<h2>3. v-prediction 的好處是什麼？</h2>
+
+<table>
+<thead>
+<tr><th>Prediction target</th><th>直覺</th><th>可能問題</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>eps</code> prediction</td>
+<td>預測加進去的 noise</td>
+<td>低 noise 時，<code>eps</code> 對 <code>x_t</code> 的 signal 比較弱</td>
+</tr>
+<tr>
+<td><code>x0</code> prediction</td>
+<td>直接預測 clean image / latent</td>
+<td>高 noise 時，<code>x0</code> 幾乎被 noise 蓋掉，比較難</td>
+</tr>
+<tr>
+<td><code>v</code> prediction</td>
+<td>預測 <code>x0</code> 和 <code>eps</code> 的 rotated target</td>
+<td>不同 noise level 下 target 比較 balanced</td>
+</tr>
+</tbody>
+</table>
+
+<div class="note">
+可以這樣背：<br>
+<code>eps-pred</code> 偏 noise；<code>x0-pred</code> 偏 clean signal；<code>v-pred</code> 是兩者的 balanced reparameterization。
+</div>
+
+<p>低 noise 時：</p>
+<div class="math">x_t ≈ x0</div>
+
+<p>高 noise 時：</p>
+<div class="math">x_t ≈ eps</div>
+
+<p>v-prediction 透過混合 <code>x0</code> 和 <code>eps</code>，讓模型在不同 timestep 下不要過度偏向某一邊。</p>
+</section>
+
+<section class="card">
+<h2>4. v-prediction 不是 flow matching</h2>
+
+<table>
+<thead>
+<tr><th></th><th>Diffusion v-prediction</th><th>Flow matching</th></tr>
+</thead>
+<tbody>
+<tr>
+<td>學什麼</td>
+<td>diffusion target 的 reparameterization</td>
+<td>ODE velocity field</td>
+</tr>
+<tr>
+<td>公式</td>
+<td><code>v = a eps - b x0</code></td>
+<td><code>v = dx_t / dt</code></td>
+</tr>
+<tr>
+<td>sampling</td>
+<td>轉成 <code>x0_hat / eps_hat</code> 後用 diffusion scheduler</td>
+<td>直接積分 ODE：<code>x = x + dt * v</code></td>
+</tr>
+</tbody>
+</table>
+
+<div class="warn">
+名字都叫 velocity，但語意不同。Diffusion v-prediction 是 target parameterization；flow matching 是 transport velocity。
+</div>
+</section>
+
+<section class="card">
+<h2>5. CFG 的意義是什麼？</h2>
+
+<p>CFG = classifier-free guidance。它處理的是 prompt alignment 問題。</p>
+
+<table>
+<thead>
+<tr><th>Without CFG</th><th>With CFG</th></tr>
+</thead>
+<tbody>
+<tr>
+<td>圖可能自然，但不夠聽 prompt</td>
+<td>把 prediction 往 condition / prompt 方向推更用力</td>
+</tr>
+<tr>
+<td>只用 conditional prediction</td>
+<td>比較 conditional 和 unconditional 的差異</td>
+</tr>
+</tbody>
+</table>
+
+<p>Training 時，隨機 drop condition：</p>
+<div class="math">cond = real prompt embedding or null embedding</div>
+
+<p>因此同一個 model 學會兩種 prediction：</p>
+<div class="math">pred_cond = model(x_t, t, cond)</div>
+<div class="math">pred_uncond = model(x_t, t, null_cond)</div>
+
+<div class="note">
+<code>pred_cond - pred_uncond</code> 可以理解成「condition / prompt 帶來的方向」。CFG 把這個方向乘上 scale 後加回去。
+</div>
+
+<div class="math">pred_cfg = pred_uncond + s * (pred_cond - pred_uncond)</div>
+</section>
+
+<section class="card">
+<h2>6. CFG 公式每一項的用途</h2>
+
+<table>
+<thead>
+<tr><th>Term</th><th>意思</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pred_uncond</code></td>
+<td>沒有 prompt 時，模型覺得怎麼 denoise；自然圖片 prior</td>
+</tr>
+<tr>
+<td><code>pred_cond</code></td>
+<td>有 prompt 時，模型覺得怎麼 denoise；condition-aware direction</td>
+</tr>
+<tr>
+<td><code>pred_cond - pred_uncond</code></td>
+<td>prompt 額外帶來的方向</td>
+</tr>
+<tr>
+<td><code>s</code> / guidance scale</td>
+<td>放大 prompt 方向的係數</td>
+</tr>
+<tr>
+<td><code>pred_cfg</code></td>
+<td>最後拿去做 sampler update 的 guided prediction</td>
+</tr>
+</tbody>
+</table>
+
+<div class="good">
+如果 prompt 是 <code>"a red car"</code>，那 <code>pred_cond - pred_uncond</code> 就可以理解成「red car 這個 prompt 想把 sample 往哪裡推」。
+</div>
+
+<div class="warn">
+guidance scale 太小：不太聽 prompt。<br>
+guidance scale 適中：圖自然，也聽 prompt。<br>
+guidance scale 太大：可能過飽和、artifact、diversity 下降。
+</div>
+</section>
+
+<section class="card">
+<h2>7. CFG code：training 時 drop condition</h2>
+
+<div class="code-wrap">
+  <div class="code-title">CFG TRAINING IDEA</div>
+  <pre><code class="highlight"><span class="c1"># CFG training idea:</span>
+<span class="c1"># Randomly replace condition with a null condition.</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">maybe_drop_condition</span><span class="p">(</span><span class="n">cond</span><span class="p">,</span> <span class="n">null_cond</span><span class="p">,</span> <span class="n">drop_prob</span><span class="o">=</span><span class="mf">0.1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Pseudo code.</span>
+
+<span class="sd">    cond:</span>
+<span class="sd">        real text/class condition</span>
+
+<span class="sd">    null_cond:</span>
+<span class="sd">        empty text / null embedding</span>
+
+<span class="sd">    During training, randomly drop condition so the same model learns:</span>
+<span class="sd">        model(x_t, t, cond)      -&gt; conditional prediction</span>
+<span class="sd">        model(x_t, t, null_cond) -&gt; unconditional prediction</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(())</span> <span class="o">&lt;</span> <span class="n">drop_prob</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">null_cond</span>
+    <span class="k">return</span> <span class="n">cond</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>8. CFG code：inference 時 combine prediction</h2>
+
+<div class="code-wrap">
+  <div class="code-title">CFG INFERENCE FORMULA</div>
+  <pre><code class="highlight"><span class="nd">@torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">cfg_prediction</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x_t</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">cond</span><span class="p">,</span> <span class="n">null_cond</span><span class="p">,</span> <span class="n">guidance_scale</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Classifier-free guidance.</span>
+
+<span class="sd">    This formula works no matter the model predicts:</span>
+<span class="sd">        eps, x0, or v.</span>
+
+<span class="sd">    pred_cfg = pred_uncond + s * (pred_cond - pred_uncond)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="c1"># 1. Unconditional prediction:</span>
+    <span class="c1"># &quot;What would I denoise if there were no prompt?&quot;</span>
+    <span class="n">pred_uncond</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x_t</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">null_cond</span><span class="p">)</span>
+
+    <span class="c1"># 2. Conditional prediction:</span>
+    <span class="c1"># &quot;What would I denoise given this prompt?&quot;</span>
+    <span class="n">pred_cond</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x_t</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">cond</span><span class="p">)</span>
+
+    <span class="c1"># 3. Push prediction toward the condition direction.</span>
+    <span class="n">pred_cfg</span> <span class="o">=</span> <span class="n">pred_uncond</span> <span class="o">+</span> <span class="n">guidance_scale</span> <span class="o">*</span> <span class="p">(</span><span class="n">pred_cond</span> <span class="o">-</span> <span class="n">pred_uncond</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">pred_cfg</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>9. CFG 用在 v-prediction</h2>
+<p>如果 model predict 的是 <code>v</code>，那 CFG 就 apply 在 v-space：</p>
+
+<div class="code-wrap">
+  <div class="code-title">CFG WITH V-PREDICTION</div>
+  <pre><code class="highlight"><span class="c1"># If the model predicts v:</span>
+
+<span class="n">v_cfg</span> <span class="o">=</span> <span class="n">cfg_prediction</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">x_t</span><span class="p">,</span>
+    <span class="n">t</span><span class="p">,</span>
+    <span class="n">cond</span><span class="p">,</span>
+    <span class="n">null_cond</span><span class="p">,</span>
+    <span class="n">guidance_scale</span><span class="o">=</span><span class="mf">7.5</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Convert v back to x0_hat and eps_hat.</span>
+<span class="n">a</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_bar_t</span><span class="p">)</span>
+<span class="n">b</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span>
+
+<span class="n">x0_hat</span>  <span class="o">=</span> <span class="n">a</span> <span class="o">*</span> <span class="n">x_t</span> <span class="o">-</span> <span class="n">b</span> <span class="o">*</span> <span class="n">v_cfg</span>
+<span class="n">eps_hat</span> <span class="o">=</span> <span class="n">b</span> <span class="o">*</span> <span class="n">x_t</span> <span class="o">+</span> <span class="n">a</span> <span class="o">*</span> <span class="n">v_cfg</span>
+
+<span class="c1"># Then the scheduler uses x0_hat / eps_hat</span>
+<span class="c1"># to update x_t -&gt; x_{t-1}.</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>10. CFG 用在 epsilon prediction</h2>
+<p>如果 model predict 的是 <code>eps</code>，那 CFG 就 apply 在 epsilon-space：</p>
+
+<div class="code-wrap">
+  <div class="code-title">CFG WITH EPSILON-PREDICTION</div>
+  <pre><code class="highlight"><span class="c1"># If the model predicts epsilon:</span>
+
+<span class="n">eps_cfg</span> <span class="o">=</span> <span class="n">cfg_prediction</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">x_t</span><span class="p">,</span>
+    <span class="n">t</span><span class="p">,</span>
+    <span class="n">cond</span><span class="p">,</span>
+    <span class="n">null_cond</span><span class="p">,</span>
+    <span class="n">guidance_scale</span><span class="o">=</span><span class="mf">7.5</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Convert eps to x0_hat.</span>
+<span class="n">x0_hat</span> <span class="o">=</span> <span class="p">(</span><span class="n">x_t</span> <span class="o">-</span> <span class="n">sqrt_one_minus_alpha_bar_t</span> <span class="o">*</span> <span class="n">eps_cfg</span><span class="p">)</span> \
+       <span class="o">/</span> <span class="n">sqrt_alpha_bar_t</span>
+
+<span class="c1"># Then the scheduler uses eps_cfg / x0_hat</span>
+<span class="c1"># to update x_t -&gt; x_{t-1}.</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>11. 面試 30 秒回答</h2>
+<p>
+For v-prediction, the model does not learn a flow-matching velocity. It learns a reparameterized diffusion target. Starting from <code>x_t = a x0 + b eps</code>, we define <code>v = a eps - b x0</code>. This target is often better balanced across noise levels than directly predicting <code>eps</code> or <code>x0</code>. During sampling, we convert predicted <code>v</code> back to <code>x0_hat = a x_t - b v</code> and <code>eps_hat = b x_t + a v</code>, then use a normal diffusion scheduler.
+</p>
+<p>
+For CFG, during training we randomly drop the condition so the same model learns conditional and unconditional predictions. During inference, we run both and combine them as <code>pred_uncond + s * (pred_cond - pred_uncond)</code>. The difference term is the direction added by the prompt, and <code>s</code> controls how strongly we follow the prompt.
+</p>
+</section>
+
+<section class="card">
+<h2>12. 最小要背</h2>
+<div class="math">x_t = a x0 + b eps</div>
+<div class="math">v = a eps - b x0</div>
+<div class="math">x0_hat = a x_t - b v</div>
+<div class="math">eps_hat = b x_t + a v</div>
+<div class="math">pred_cfg = pred_uncond + s * (pred_cond - pred_uncond)</div>
+</section>
+
+<div class="footer">Generated as a standalone offline HTML interview note.</div>
+
+</div>
+</body>
+</html>

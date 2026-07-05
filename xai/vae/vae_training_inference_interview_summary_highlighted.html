@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAE Training / Inference Interview Summary — Highlighted</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#fff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#7c3aed; --code-bg:#0b1020; --code-head:#111827;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;
+}
+.page { max-width:1120px; margin:0 auto; padding:32px 18px 80px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#f5f3ff,#fff); }
+h1 { font-size:38px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:27px; line-height:1.25; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h3 { font-size:21px; margin:22px 0 8px; }
+p { margin:12px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0;
+}
+.code-wrap {
+  margin:16px 0; background:var(--code-bg); border-radius:14px; overflow:hidden;
+  border:1px solid rgba(148,163,184,.35); box-shadow:0 10px 24px rgba(15,23,42,.16);
+}
+.code-title {
+  height:34px; display:flex; align-items:center; padding:0 14px;
+  font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  letter-spacing:.08em; color:#cbd5e1; background:var(--code-head); border-bottom:1px solid rgba(148,163,184,.25);
+}
+pre { margin:0; padding:16px 18px; overflow-x:auto; background:var(--code-bg); }
+pre code {
+  display:block; white-space:pre; tab-size:4;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; color:#e5e7eb; background:transparent;
+}
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:15px; }
+th,td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; text-align:left; }
+th { background:#f1f5f9; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; }
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; }
+.warn { background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; padding:12px 14px; }
+.pill { display:inline-block; background:#ede9fe; color:#5b21b6; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:800; margin:3px 4px 3px 0; }
+.footer { color:var(--muted); font-size:13px; margin-top:24px; }
+
+/* Extra high-contrast Python highlighting */
+.highlight .k, .highlight .kn, .highlight .kd, .highlight .kc, .highlight .ow { color:#60a5fa; font-weight:700; }
+.highlight .nf, .highlight .fm { color:#a78bfa; font-weight:700; }
+.highlight .nc { color:#34d399; font-weight:700; }
+.highlight .nn { color:#2dd4bf; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sd { color:#fbbf24; }
+.highlight .c, .highlight .c1, .highlight .cm { color:#94a3b8; font-style:italic; }
+.highlight .mi, .highlight .mf { color:#f472b6; }
+.highlight .o { color:#cbd5e1; }
+.highlight .nb, .highlight .bp { color:#2dd4bf; }
+.highlight .n { color:#e5e7eb; }
+.highlight .p { color:#cbd5e1; }
+
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>VAE Training / Inference：面試最簡版 + Code 高亮</h1>
+<p>包含 encoder、decoder、conv resolution、training loss、reconstruction、latent KL divergence、regularization term、inference。</p>
+<div>
+<span class="pill">Encoder</span>
+<span class="pill">Decoder</span>
+<span class="pill">Reparameterization</span>
+<span class="pill">Reconstruction loss</span>
+<span class="pill">KL regularization</span>
+<span class="pill">Inference</span>
+</div>
+</section>
+
+<section class="card">
+<h2>1. 30 秒總結</h2>
+<div class="good">
+<b>VAE = autoencoder + probabilistic latent + KL regularization.</b><br>
+普通 autoencoder 是 <code>x → z → x_recon</code>。VAE 是 <code>x → (mu, logvar) → sample z → x_recon</code>。
+</div>
+
+<div class="math">loss = reconstruction_loss + beta * KL(q(z|x) || N(0,I))</div>
+
+<table>
+<thead>
+<tr><th>Part</th><th>做什麼</th><th>Shape / formula</th></tr>
+</thead>
+<tbody>
+<tr><td>Input</td><td>image</td><td><code>[B,3,256,256]</code></td></tr>
+<tr><td>Encoder conv</td><td>downsample</td><td><code>256 → 128 → 64 → 32 → 16</code></td></tr>
+<tr><td>Encoder output</td><td>predict Gaussian latent</td><td><code>mu, logvar: [B,latent_dim]</code></td></tr>
+<tr><td>Reparameterization</td><td>sample latent with gradient</td><td><code>z = mu + exp(0.5*logvar) * eps</code></td></tr>
+<tr><td>Decoder</td><td>upsample / reconstruct</td><td><code>[B,latent_dim] → [B,3,256,256]</code></td></tr>
+<tr><td>Loss</td><td>reconstruction + regularization</td><td><code>MSE + beta * KL</code></td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="card">
+<h2>2. 最簡潔 PyTorch code</h2>
+
+<div class="code-wrap">
+  <div class="code-title">ENCODER / DECODER / VAE</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn.functional</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">F</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Encoder</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    x: [B, 3, 256, 256]</span>
+<span class="sd">    returns:</span>
+<span class="sd">        mu:     [B, latent_dim]</span>
+<span class="sd">        logvar: [B, latent_dim]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">latent_dim</span><span class="o">=</span><span class="mi">256</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span>   <span class="mi">64</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>  <span class="c1"># 256 -&gt; 128</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>  <span class="c1"># 128 -&gt; 64</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">256</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="c1"># 64 -&gt; 32</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span> <span class="mi">512</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="c1"># 32 -&gt; 16</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span>
+        <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">flatten</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Flatten</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc_mu</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">512</span> <span class="o">*</span> <span class="mi">16</span> <span class="o">*</span> <span class="mi">16</span><span class="p">,</span> <span class="n">latent_dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc_logvar</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">512</span> <span class="o">*</span> <span class="mi">16</span> <span class="o">*</span> <span class="mi">16</span><span class="p">,</span> <span class="n">latent_dim</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>       <span class="c1"># [B, 512, 16, 16]</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">flatten</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>    <span class="c1"># [B, 512*16*16]</span>
+
+        <span class="n">mu</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc_mu</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">logvar</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc_logvar</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Decoder</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    z: [B, latent_dim]</span>
+<span class="sd">    returns:</span>
+<span class="sd">        x_recon: [B, 3, 256, 256]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">latent_dim</span><span class="o">=</span><span class="mi">256</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">latent_dim</span><span class="p">,</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">16</span> <span class="o">*</span> <span class="mi">16</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">deconv</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ConvTranspose2d</span><span class="p">(</span><span class="mi">512</span><span class="p">,</span> <span class="mi">256</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="c1"># 16 -&gt; 32</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ConvTranspose2d</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="c1"># 32 -&gt; 64</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ConvTranspose2d</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>  <span class="c1"># 64 -&gt; 128</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">ConvTranspose2d</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>    <span class="c1"># 128 -&gt; 256</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Sigmoid</span><span class="p">(),</span>  <span class="c1"># pixel range [0, 1]</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">z</span><span class="p">):</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">512</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">)</span>
+        <span class="n">x_recon</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">deconv</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">x_recon</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">VAE</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">latent_dim</span><span class="o">=</span><span class="mi">256</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span> <span class="o">=</span> <span class="n">Encoder</span><span class="p">(</span><span class="n">latent_dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decoder</span> <span class="o">=</span> <span class="n">Decoder</span><span class="p">(</span><span class="n">latent_dim</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">reparameterize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span><span class="p">):</span>
+        <span class="n">std</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">logvar</span><span class="p">)</span>
+        <span class="n">eps</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn_like</span><span class="p">(</span><span class="n">std</span><span class="p">)</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="n">mu</span> <span class="o">+</span> <span class="n">std</span> <span class="o">*</span> <span class="n">eps</span>
+        <span class="k">return</span> <span class="n">z</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reparameterize</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span><span class="p">)</span>
+        <span class="n">x_recon</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">decoder</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">x_recon</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>3. Training：loss function</h2>
+<div class="math">KL(N(mu, sigma²) || N(0,1)) = 0.5 * (mu² + sigma² - 1 - log(sigma²))</div>
+<div class="math">logvar = log(sigma²), so sigma² = exp(logvar)</div>
+
+<div class="code-wrap">
+  <div class="code-title">VAE LOSS</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">vae_loss</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">x_recon</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    loss = reconstruction loss + beta * KL regularization</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="c1"># 1. Reconstruction loss:</span>
+    <span class="c1"># Make x_recon look like x.</span>
+    <span class="n">recon_loss</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">mse_loss</span><span class="p">(</span><span class="n">x_recon</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">)</span>
+
+    <span class="c1"># 2. KL divergence:</span>
+    <span class="c1"># q(z|x) = N(mu, sigma^2)</span>
+    <span class="c1"># p(z)   = N(0, I)</span>
+    <span class="c1">#</span>
+    <span class="c1"># KL = 0.5 * (mu^2 + sigma^2 - 1 - log(sigma^2))</span>
+    <span class="c1"># logvar = log(sigma^2)</span>
+    <span class="n">kl</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">logvar</span> <span class="o">-</span> <span class="n">mu</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="o">-</span> <span class="n">logvar</span><span class="o">.</span><span class="n">exp</span><span class="p">())</span>
+    <span class="n">kl_loss</span> <span class="o">=</span> <span class="n">kl</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+    <span class="c1"># 3. Total loss:</span>
+    <span class="c1"># beta controls regularization strength.</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="n">recon_loss</span> <span class="o">+</span> <span class="n">beta</span> <span class="o">*</span> <span class="n">kl_loss</span>
+
+    <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="n">recon_loss</span><span class="p">,</span> <span class="n">kl_loss</span>
+</code></pre>
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">TRAIN STEP</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">train_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+    <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+
+    <span class="n">x_recon</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+    <span class="n">loss</span><span class="p">,</span> <span class="n">recon_loss</span><span class="p">,</span> <span class="n">kl_loss</span> <span class="o">=</span> <span class="n">vae_loss</span><span class="p">(</span>
+        <span class="n">x</span><span class="p">,</span>
+        <span class="n">x_recon</span><span class="p">,</span>
+        <span class="n">mu</span><span class="p">,</span>
+        <span class="n">logvar</span><span class="p">,</span>
+        <span class="n">beta</span><span class="o">=</span><span class="n">beta</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+    <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+
+    <span class="k">return</span> <span class="n">loss</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>4. Inference</h2>
+<p><b>Reconstruction:</b> encode image, use <code>mu</code>, decode. <b>Generation:</b> sample <code>z ~ N(0,I)</code>, decode.</p>
+
+<div class="code-wrap">
+  <div class="code-title">INFERENCE</div>
+  <pre><code class="highlight"><span class="nd">@torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">reconstruct</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Reconstruction inference:</span>
+<span class="sd">    use mu directly for deterministic reconstruction.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+
+    <span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">encoder</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">mu</span>
+    <span class="n">x_recon</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">decoder</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">x_recon</span>
+
+
+<span class="nd">@torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">sample</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="n">latent_dim</span><span class="p">,</span> <span class="n">device</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generation inference:</span>
+<span class="sd">    sample from N(0, I), then decode.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+
+    <span class="n">z</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="n">latent_dim</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
+    <span class="n">x_gen</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">decoder</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">x_gen</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>5. Latent diffusion / DiT 版本怎麼講</h2>
+
+<div class="code-wrap">
+  <div class="code-title">SPATIAL LATENT VERSION</div>
+  <pre><code class="highlight"><span class="c1"># Latent-diffusion-style VAE variant:</span>
+<span class="c1">#</span>
+<span class="c1"># image: [B, 3, 512, 512]</span>
+<span class="c1">#</span>
+<span class="c1"># encoder outputs spatial Gaussian latent:</span>
+<span class="c1">#     mu:     [B, 4, 64, 64]</span>
+<span class="c1">#     logvar: [B, 4, 64, 64]</span>
+<span class="c1">#</span>
+<span class="c1"># reparameterization:</span>
+<span class="c1">#     z = mu + exp(0.5 * logvar) * eps</span>
+<span class="c1">#     z: [B, 4, 64, 64]</span>
+<span class="c1">#</span>
+<span class="c1"># decoder:</span>
+<span class="c1">#     [B, 4, 64, 64] -&gt; [B, 3, 512, 512]</span>
+<span class="c1">#</span>
+<span class="c1"># Same VAE idea. Only latent shape changes.</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>6. Quantization follow-up</h2>
+<div class="warn">
+<b>Vanilla VAE does not quantize.</b><br>
+VAE latent 是 continuous Gaussian latent。Quantization 通常是 <b>VQ-VAE</b>：encoder output 找最近的 learned codebook vector。
+</div>
+<div class="math">VAE: x → mu/logvar → continuous z → decoder</div>
+<div class="math">VQ-VAE: x → z_e → nearest codebook vector z_q → decoder</div>
+</section>
+
+<section class="card">
+<h2>7. 面試可以直接背這段</h2>
+<p>
+I would implement a convolutional VAE. The encoder downsamples the image using stride-2 convolutions and predicts <code>mu</code> and <code>logvar</code>. During training, I sample <code>z = mu + exp(0.5 * logvar) * eps</code> using the reparameterization trick, decode it back to an image, and optimize reconstruction loss plus a KL regularization term that pushes <code>q(z|x)</code> toward <code>N(0,I)</code>. During inference, for reconstruction I use <code>mu</code> and decode it; for generation I sample <code>z ~ N(0,I)</code> and decode. If quantization is required, that becomes VQ-VAE.
+</p>
+</section>
+
+<div class="footer">Standalone offline HTML interview note.</div>
+
+</div>
+</body>
+</html>

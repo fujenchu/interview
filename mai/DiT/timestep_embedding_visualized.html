@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timestep Embedding Visualized</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#ffffff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#7c3aed; --blue:#2563eb; --red:#dc2626; --green:#16a34a; --amber:#d97706;
+  --code-bg:#0b1020; --code-head:#111827;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;
+}
+.page { max-width:1080px; margin:0 auto; padding:32px 18px 78px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#f5f3ff,#fff); }
+h1 { font-size:38px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:28px; line-height:1.25; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h3 { font-size:21px; margin:22px 0 8px; }
+p { margin:12px 0; }
+ul,ol { padding-left:24px; }
+li { margin:6px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0;
+}
+.code-wrap {
+  margin:16px 0; background:var(--code-bg); border-radius:14px; overflow:hidden;
+  border:1px solid rgba(148,163,184,.35); box-shadow:0 10px 24px rgba(15,23,42,.16);
+}
+.code-title {
+  height:34px; display:flex; align-items:center; padding:0 14px;
+  font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  letter-spacing:.08em; color:#cbd5e1; background:var(--code-head); border-bottom:1px solid rgba(148,163,184,.25);
+}
+pre { margin:0; padding:16px 18px; overflow-x:auto; -webkit-overflow-scrolling:touch; background:var(--code-bg); }
+pre code {
+  display:block; white-space:pre; tab-size:4;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; color:#e5e7eb; background:transparent;
+}
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:15px; }
+th,td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; }
+th { background:#f1f5f9; text-align:left; }
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; }
+.svgbox { width:100%; overflow-x:auto; margin:12px 0; border:1px solid var(--border); border-radius:14px; background:#fff; }
+svg { max-width:100%; height:auto; display:block; }
+.footer { color:var(--muted); font-size:13px; margin-top:24px; }
+.controls {
+  display:flex; gap:14px; flex-wrap:wrap; align-items:center;
+  background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin:14px 0;
+}
+input[type=range] { width:320px; max-width:100%; }
+.badge {
+  display:inline-block; padding:4px 9px; border-radius:999px;
+  background:#ede9fe; color:#5b21b6; font-weight:800;
+}
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:14px; color:#475569; }
+.dot { width:10px; height:10px; display:inline-block; border-radius:999px; margin-right:5px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>Timestep Embedding 具象化</h1>
+<p>這份把你那段 <code>timestep_embedding(t, dim)</code> 拆成實際數字和圖。先用 <code>dim=8</code> 當例子，因為剛好會有 4 個 sin + 4 個 cos。</p>
+<div class="math">t: [B] → embedding: [B, dim]</div>
+<div class="math">dim=8 → [sin_0, sin_1, sin_2, sin_3, cos_0, cos_1, cos_2, cos_3]</div>
+</section>
+
+<section class="card">
+<h2>1. 原始 code</h2>
+
+<div class="code-wrap">
+  <div class="code-title">TIMESTEP EMBEDDING CODE</div>
+  <pre><code>import math
+import torch
+
+
+def timestep_embedding(t, dim):
+    &quot;&quot;&quot;
+    Sinusoidal timestep embedding.
+
+    t:   [B]
+    out: [B, dim]
+    &quot;&quot;&quot;
+    half = dim // 2
+    device = t.device
+
+    freqs = torch.exp(
+        -math.log(10000) * torch.arange(half, device=device) / half
+    )
+
+    args = t[:, None].float() * freqs[None, :]
+    emb = torch.cat([torch.sin(args), torch.cos(args)], dim=-1)
+
+    if dim % 2 == 1:
+        emb = torch.cat([emb, torch.zeros_like(emb[:, :1])], dim=-1)
+
+    return emb</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>2. 先看 dim=8 時 freqs 是什麼</h2>
+<p>當 <code>dim=8</code>，<code>half=4</code>，所以會有 4 個 frequency：</p>
+<div class="math">freqs[i] = exp(-log(10000) * i / 4)</div>
+<table>
+<thead>
+<tr><th>i</th><th>freq</th><th>sin channel</th><th>cos channel</th><th>直覺</th></tr>
+</thead>
+<tbody>
+
+<tr>
+<td>0</td>
+<td><code>1.000000</code></td>
+<td><code>sin(t * 1.000000)</code></td>
+<td><code>cos(t * 1.000000)</code></td>
+<td>fast wave</td>
+</tr>
+
+<tr>
+<td>1</td>
+<td><code>0.100000</code></td>
+<td><code>sin(t * 0.100000)</code></td>
+<td><code>cos(t * 0.100000)</code></td>
+<td>medium wave</td>
+</tr>
+
+<tr>
+<td>2</td>
+<td><code>0.010000</code></td>
+<td><code>sin(t * 0.010000)</code></td>
+<td><code>cos(t * 0.010000)</code></td>
+<td>medium wave</td>
+</tr>
+
+<tr>
+<td>3</td>
+<td><code>0.001000</code></td>
+<td><code>sin(t * 0.001000)</code></td>
+<td><code>cos(t * 0.001000)</code></td>
+<td>slow wave</td>
+</tr>
+
+</tbody>
+</table>
+<div class="note">
+<b>好記版：</b><br>
+<code>dim=8</code> 時 frequency 剛好是 <code>[1, 0.1, 0.01, 0.001]</code>。<br>
+所以 embedding 就是拿同一個 <code>t</code> 去跑不同速度的 sin/cos 波。
+</div>
+</section>
+
+<section class="card">
+<h2>3. 實際算一次：t = 10, dim = 8</h2>
+<p>對 <code>t=10</code>，每個 channel 會先算 <code>args = t * freq</code>，再算 sin/cos。</p>
+<table>
+<thead>
+<tr><th>i</th><th>freq</th><th>arg = t * freq</th><th>sin(arg)</th><th>cos(arg)</th></tr>
+</thead>
+<tbody>
+
+<tr>
+<td>0</td>
+<td><code>1.000000</code></td>
+<td><code>10 * 1.000000 = 10.000000</code></td>
+<td><code>-0.544021</code></td>
+<td><code>-0.839072</code></td>
+</tr>
+
+<tr>
+<td>1</td>
+<td><code>0.100000</code></td>
+<td><code>10 * 0.100000 = 1.000000</code></td>
+<td><code>0.841471</code></td>
+<td><code>0.540302</code></td>
+</tr>
+
+<tr>
+<td>2</td>
+<td><code>0.010000</code></td>
+<td><code>10 * 0.010000 = 0.100000</code></td>
+<td><code>0.099833</code></td>
+<td><code>0.995004</code></td>
+</tr>
+
+<tr>
+<td>3</td>
+<td><code>0.001000</code></td>
+<td><code>10 * 0.001000 = 0.010000</code></td>
+<td><code>0.010000</code></td>
+<td><code>0.999950</code></td>
+</tr>
+
+</tbody>
+</table>
+<div class="math">embedding(t=10) = [-0.5440, 0.8415, 0.0998, 0.0100, -0.8391, 0.5403, 0.9950, 1.0000]</div>
+</section>
+
+<section class="card">
+<h2>4. 不同 t 的 embedding 實際數字</h2>
+<table>
+<thead>
+<tr><th>t</th><th>embedding vector, dim=8</th></tr>
+</thead>
+<tbody>
+
+<tr>
+<td><code>t=0</code></td>
+<td><code>[0.0000, 0.0000, 0.0000, 0.0000, 1.0000, 1.0000, 1.0000, 1.0000]</code></td>
+</tr>
+
+<tr>
+<td><code>t=1</code></td>
+<td><code>[0.8415, 0.0998, 0.0100, 0.0010, 0.5403, 0.9950, 1.0000, 1.0000]</code></td>
+</tr>
+
+<tr>
+<td><code>t=10</code></td>
+<td><code>[-0.5440, 0.8415, 0.0998, 0.0100, -0.8391, 0.5403, 0.9950, 1.0000]</code></td>
+</tr>
+
+<tr>
+<td><code>t=100</code></td>
+<td><code>[-0.5064, -0.5440, 0.8415, 0.0998, 0.8623, -0.8391, 0.5403, 0.9950]</code></td>
+</tr>
+
+</tbody>
+</table>
+<div class="note">
+<b>觀察：</b><br>
+<code>t=0</code> 時，sin 全部是 0，cos 全部是 1。<br>
+<code>t</code> 變大後，高 frequency channel 變很快，低 frequency channel 變很慢。
+</div>
+</section>
+
+<section class="card">
+<h2>5. 圖：不同 frequency 的 sin/cos 長什麼樣</h2>
+<p>下面畫的是 <code>t=0..100</code>。你會看到 frequency 越小，波越慢。</p>
+<div class="legend">
+  <span><span class="dot" style="background:#2563eb"></span>freq=1</span>
+  <span><span class="dot" style="background:#dc2626"></span>freq=0.1</span>
+  <span><span class="dot" style="background:#16a34a"></span>freq=0.01</span>
+  <span><span class="dot" style="background:#d97706"></span>freq=0.001</span>
+</div>
+<div class="svgbox">
+<svg id="waveSvg" width="980" height="420" viewBox="0 0 980 420" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+</section>
+
+<section class="card">
+<h2>6. 互動：拖 t 看 embedding vector 怎麼變</h2>
+<div class="controls">
+  <label><b>t:</b> <span id="tLabel" class="badge">10</span></label>
+  <input id="tSlider" type="range" min="0" max="100" value="10" step="1">
+  <span class="small">dim=8, freqs=[1, 0.1, 0.01, 0.001]</span>
+</div>
+<div class="svgbox">
+<svg id="barSvg" width="980" height="360" viewBox="0 0 980 360" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+<div class="math" id="vectorText"></div>
+</section>
+
+<section class="card">
+<h2>7. Heatmap：t 從 0 到 100 時，每個 embedding channel 的變化</h2>
+<p>每一欄是一個 <code>t</code>，每一列是一個 embedding channel。顏色越紅越接近 +1，越藍越接近 -1。</p>
+<div class="svgbox">
+<svg id="heatSvg" width="980" height="430" viewBox="0 0 980 430" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+<div class="note">
+<b>直覺：</b><br>
+高 frequency channel 像秒針，變很快；低 frequency channel 像時針，變很慢。多個頻率合在一起，model 就能分辨不同 timestep。
+</div>
+</section>
+
+<section class="card">
+<h2>8. 跟 RoPE 的關係</h2>
+<table>
+<thead>
+<tr><th>項目</th><th>timestep embedding</th><th>RoPE</th></tr>
+</thead>
+<tbody>
+<tr>
+<td>共同點</td>
+<td colspan="2">都用 sin/cos frequency basis</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>把 scalar timestep <code>t</code> 變成 conditioning vector</td>
+<td>在 attention 裡根據 token position 旋轉 query/key</td>
+</tr>
+<tr>
+<td>放在哪</td>
+<td>加到 MLP / U-Net / DiT 的 condition 裡</td>
+<td>放在 Transformer attention 的 Q/K 裡</td>
+</tr>
+<tr>
+<td>一句話</td>
+<td>給 model 一張小紙條：現在是第 t 步</td>
+<td>把位置刻進 Q/K 的方向裡</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section class="card">
+<h2>9. 最後記法</h2>
+<div class="math">freqs = [1, 0.1, 0.01, 0.001, ...]</div>
+<div class="math">args = t * freqs</div>
+<div class="math">embedding = [sin(args), cos(args)]</div>
+<p><b>白話：</b>同一個 timestep <code>t</code>，用很多個快慢不同的波去描述它。這樣 model 不只知道「大概是早期/晚期」，也能分辨更細的 timestep 差異。</p>
+</section>
+
+<div class="footer">Standalone offline HTML study note.</div>
+</div>
+
+<script>
+const freqs = [1.0, 0.09999999999999998, 0.009999999999999995, 0.0009999999999999994];
+const colors = ["#2563eb", "#dc2626", "#16a34a", "#d97706"];
+
+function sinv(t, f) { return Math.sin(t * f); }
+function cosv(t, f) { return Math.cos(t * f); }
+
+function fmt(x) {
+  return (Math.round(x * 10000) / 10000).toFixed(4);
+}
+
+function drawWaveSvg() {
+  const svg = document.getElementById("waveSvg");
+  const W = 980, H = 420;
+  const left = 60, right = 30, top = 35, bottom = 45;
+  const plotW = W - left - right;
+  const plotH = H - top - bottom;
+  const midY = top + plotH / 2;
+  const scaleY = plotH / 2 - 20;
+
+  let s = "";
+  s += `<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`;
+  s += `<line x1="${left}" y1="${midY}" x2="${W-right}" y2="${midY}" stroke="#cbd5e1"/>`;
+  s += `<line x1="${left}" y1="${top}" x2="${left}" y2="${H-bottom}" stroke="#94a3b8"/>`;
+  s += `<text x="15" y="${top+5}" font-size="13" fill="#64748b">+1</text>`;
+  s += `<text x="18" y="${midY+5}" font-size="13" fill="#64748b">0</text>`;
+  s += `<text x="12" y="${H-bottom}" font-size="13" fill="#64748b">-1</text>`;
+  s += `<text x="${left}" y="${H-16}" font-size="13" fill="#64748b">t=0</text>`;
+  s += `<text x="${W-right-40}" y="${H-16}" font-size="13" fill="#64748b">t=100</text>`;
+
+  freqs.forEach((f, idx) => {
+    let pts = [];
+    for (let t = 0; t <= 100; t += 0.25) {
+      const x = left + plotW * (t / 100);
+      const y = midY - sinv(t, f) * scaleY;
+      pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    s += `<polyline points="${pts.join(" ")}" fill="none" stroke="${colors[idx]}" stroke-width="3"/>`;
+    s += `<text x="${left + 14}" y="${top + 24 + idx*22}" font-size="14" fill="${colors[idx]}">sin(t * ${f.toFixed(3)})</text>`;
+  });
+
+  svg.innerHTML = s;
+}
+
+function drawBarSvg(t) {
+  const svg = document.getElementById("barSvg");
+  const W = 980, H = 360;
+  const left = 80, right = 40, top = 40, bottom = 70;
+  const plotW = W - left - right;
+  const plotH = H - top - bottom;
+  const zeroY = top + plotH / 2;
+  const scaleY = plotH / 2 - 18;
+  const values = freqs.map(f => sinv(t, f)).concat(freqs.map(f => cosv(t, f)));
+
+  let s = "";
+  s += `<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`;
+  s += `<line x1="${left}" y1="${zeroY}" x2="${W-right}" y2="${zeroY}" stroke="#94a3b8"/>`;
+  s += `<text x="22" y="${top+5}" font-size="13" fill="#64748b">+1</text>`;
+  s += `<text x="25" y="${zeroY+5}" font-size="13" fill="#64748b">0</text>`;
+  s += `<text x="19" y="${top+plotH}" font-size="13" fill="#64748b">-1</text>`;
+
+  const gap = 16;
+  const barW = (plotW - gap * (values.length - 1)) / values.length;
+
+  values.forEach((v, i) => {
+    const x = left + i * (barW + gap);
+    const y = v >= 0 ? zeroY - v * scaleY : zeroY;
+    const h = Math.abs(v) * scaleY;
+    const fill = i < freqs.length ? "#7c3aed" : "#0f766e";
+    s += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="6" fill="${fill}" opacity="0.9"/>`;
+    s += `<text x="${x + barW/2}" y="${H-38}" text-anchor="middle" font-size="12" fill="#334155">${i < freqs.length ? "sin" : "cos"}${i % freqs.length}</text>`;
+    s += `<text x="${x + barW/2}" y="${v >= 0 ? y - 6 : y + h + 16}" text-anchor="middle" font-size="12" fill="#334155">${fmt(v)}</text>`;
+  });
+
+  svg.innerHTML = s;
+  document.getElementById("vectorText").textContent =
+    `embedding(t=${t}) = [` + values.map(fmt).join(", ") + "]";
+}
+
+function colorFor(v) {
+  // v in [-1, 1], blue-white-red
+  const x = (v + 1) / 2;
+  let r, g, b;
+  if (x < 0.5) {
+    const a = x / 0.5;
+    r = Math.round(37 + a * (255 - 37));
+    g = Math.round(99 + a * (255 - 99));
+    b = Math.round(235 + a * (255 - 235));
+  } else {
+    const a = (x - 0.5) / 0.5;
+    r = Math.round(255 + a * (220 - 255));
+    g = Math.round(255 + a * (38 - 255));
+    b = Math.round(255 + a * (38 - 255));
+  }
+  return `rgb(${r},${g},${b})`;
+}
+
+function drawHeatSvg() {
+  const svg = document.getElementById("heatSvg");
+  const W = 980, H = 430;
+  const left = 90, right = 35, top = 35, bottom = 55;
+  const rows = 8;
+  const cols = 101;
+  const cellW = (W - left - right) / cols;
+  const cellH = (H - top - bottom) / rows;
+
+  let s = "";
+  s += `<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`;
+
+  for (let i = 0; i < rows; i++) {
+    const label = i < 4 ? `sin${i}` : `cos${i-4}`;
+    s += `<text x="28" y="${top + i*cellH + cellH*0.62}" font-size="13" fill="#334155">${label}</text>`;
+  }
+
+  for (let t = 0; t <= 100; t++) {
+    const vals = freqs.map(f => sinv(t, f)).concat(freqs.map(f => cosv(t, f)));
+    for (let r = 0; r < rows; r++) {
+      const x = left + t * cellW;
+      const y = top + r * cellH;
+      s += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${Math.ceil(cellW)+0.5}" height="${cellH+0.5}" fill="${colorFor(vals[r])}"/>`;
+    }
+  }
+
+  s += `<line x1="${left}" y1="${top}" x2="${left}" y2="${H-bottom}" stroke="#94a3b8"/>`;
+  s += `<line x1="${left}" y1="${H-bottom}" x2="${W-right}" y2="${H-bottom}" stroke="#94a3b8"/>`;
+  s += `<text x="${left}" y="${H-18}" font-size="13" fill="#64748b">t=0</text>`;
+  s += `<text x="${W-right-45}" y="${H-18}" font-size="13" fill="#64748b">t=100</text>`;
+
+  // mini legend
+  s += `<rect x="${W-245}" y="15" width="60" height="14" fill="rgb(37,99,235)"/>`;
+  s += `<rect x="${W-185}" y="15" width="60" height="14" fill="rgb(255,255,255)" stroke="#e5e7eb"/>`;
+  s += `<rect x="${W-125}" y="15" width="60" height="14" fill="rgb(220,38,38)"/>`;
+  s += `<text x="${W-250}" y="42" font-size="12" fill="#64748b">-1</text>`;
+  s += `<text x="${W-188}" y="42" font-size="12" fill="#64748b">0</text>`;
+  s += `<text x="${W-70}" y="42" font-size="12" fill="#64748b">+1</text>`;
+
+  svg.innerHTML = s;
+}
+
+drawWaveSvg();
+drawHeatSvg();
+
+const slider = document.getElementById("tSlider");
+const label = document.getElementById("tLabel");
+function update() {
+  const t = Number(slider.value);
+  label.textContent = t;
+  drawBarSvg(t);
+}
+slider.addEventListener("input", update);
+update();
+</script>
+</body>
+</html>

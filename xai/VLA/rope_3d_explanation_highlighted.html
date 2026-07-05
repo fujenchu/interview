@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1D / 2D / 3D RoPE 與 PyTorch 3D RoPE 實作</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #93c5fd;
+      --accent2: #fbbf24;
+      --good: #86efac;
+      --bad: #fca5a5;
+      --code: #020617;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #1e293b 0, var(--bg) 45%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 48px 22px 80px;
+    }
+    h1, h2, h3 { line-height: 1.2; }
+    h1 {
+      font-size: clamp(2rem, 4vw, 3.4rem);
+      margin: 0 0 14px;
+      letter-spacing: -0.04em;
+    }
+    h2 {
+      font-size: 1.65rem;
+      margin-top: 48px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    h3 { margin-top: 28px; color: var(--accent); }
+    p { color: var(--text); }
+    .muted { color: var(--muted); }
+    .hero {
+      padding: 28px;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: rgba(15, 23, 42, 0.82);
+      box-shadow: 0 24px 80px rgba(0,0,0,.35);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: rgba(255,255,255,.03);
+      font-size: .92rem;
+      margin-bottom: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 20px 0;
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      background: rgba(17, 24, 39, .72);
+    }
+    .card strong { color: white; }
+    .tag {
+      display: inline-block;
+      color: #0f172a;
+      background: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: .82rem;
+      margin-bottom: 8px;
+    }
+    .tag.yellow { background: var(--accent2); }
+    .tag.green { background: var(--good); }
+    .formula {
+      padding: 18px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, .65);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    pre {
+      background: var(--code);
+      color: #e2e8f0;
+      padding: 20px;
+      border-radius: 16px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #bfdbfe;
+    }
+    .diagram {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 12px;
+      align-items: start;
+      margin: 14px 0;
+    }
+    .axis-label {
+      color: var(--accent2);
+      font-weight: 800;
+    }
+    .bar {
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      overflow: hidden;
+      background: #020617;
+    }
+    .seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: .9rem;
+      border-right: 1px solid rgba(15, 23, 42, .35);
+    }
+    .seg.t { width: 33.333%; background: #93c5fd; }
+    .seg.y { width: 33.333%; background: #86efac; }
+    .seg.x { width: 33.333%; background: #fbbf24; }
+    .note {
+      border-left: 4px solid var(--accent2);
+      background: rgba(251, 191, 36, .08);
+      padding: 12px 16px;
+      border-radius: 10px;
+      color: #fde68a;
+      margin: 18px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0;
+      overflow: hidden;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: rgba(255,255,255,.06); color: white; }
+    tr:last-child td { border-bottom: 0; }
+
+
+    /* Syntax-highlighted code blocks */
+    .code-card {
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      background: #020617;
+      box-shadow: 0 12px 34px rgba(0,0,0,.20);
+    }
+    .code-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: rgba(255,255,255,.06);
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: .82rem;
+      letter-spacing: .02em;
+    }
+    .code-title .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--accent2);
+      box-shadow: 16px 0 0 var(--good), 32px 0 0 var(--accent);
+      margin-right: 36px;
+      display: inline-block;
+    }
+    .highlight { margin: 0; background: #020617 !important; }
+    .highlight pre {
+      margin: 0;
+      background: #020617 !important;
+      color: #e2e8f0;
+      padding: 20px;
+      border-radius: 0;
+      border: 0;
+      overflow-x: auto;
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+    .highlight code { color: inherit; }
+pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #F8F8F2 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #F8F8F2 } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #F8F8F2 } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #F8F8F2 } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */
+
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+      .diagram { grid-template-columns: 1fr; }
+      main { padding-top: 28px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="pill">RoPE mental model · 1D / 2D / 3D</div>
+    <h1>3D RoPE 是從 1D RoPE 擴展出來的</h1>
+    <p class="muted">重點：RoPE 底層永遠是 hidden channel 兩兩一組做 2D rotation；但「1D / 2D / 3D RoPE」講的是 token position 有幾個座標軸。</p>
+  </section>
+
+  <h2>1. 先釐清兩個不同的「D」</h2>
+  <div class="grid">
+    <div class="card">
+      <span class="tag">底層 operation</span>
+      <p><strong>永遠是 2D rotation</strong></p>
+      <p>hidden dim 兩兩一組，例如 <code>(x1, x2)</code>，旋轉成 <code>(x1', x2')</code>。</p>
+    </div>
+    <div class="card">
+      <span class="tag yellow">RoPE 的 1D/2D/3D</span>
+      <p><strong>position coordinate 的維度</strong></p>
+      <p>text 是 <code>i</code>，image 是 <code>(y, x)</code>，video 是 <code>(t, y, x)</code>。</p>
+    </div>
+    <div class="card">
+      <span class="tag green">batch 維度</span>
+      <p><strong>不算 positional dimension</strong></p>
+      <p><code>B</code> 只是 batch。<code>[B, seq_len, dim]</code> 仍然可以是 1D RoPE。</p>
+    </div>
+  </div>
+
+  <h2>2. RoPE 最底層就是你記得的這個 rotation</h2>
+  <p>對每一對 hidden features：</p>
+  <div class="formula">x1' = x1 * cos(theta) - x2 * sin(theta)
+x2' = x1 * sin(theta) + x2 * cos(theta)</div>
+  <p>或者矩陣寫法：</p>
+  <div class="formula">[x1']   [ cos(theta)  -sin(theta) ] [x1]
+[x2'] = [ sin(theta)   cos(theta) ] [x2]</div>
+  <p>不管是 1D / 2D / 3D RoPE，這個 pairwise rotation 都一樣。差別只是 <code>theta</code> 是用哪個 position axis 算出來。</p>
+
+  <h2>3. 1D / 2D / 3D RoPE 對照</h2>
+  <table>
+    <thead>
+      <tr><th>場景</th><th>token position</th><th>做法</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Text / LLM</td>
+        <td><code>i</code></td>
+        <td>所有 RoPE channel 都用同一個 sequence position <code>i</code></td>
+      </tr>
+      <tr>
+        <td>Image / DiT</td>
+        <td><code>(y, x)</code></td>
+        <td>一部分 channel 用 <code>y</code>，另一部分 channel 用 <code>x</code></td>
+      </tr>
+      <tr>
+        <td>Video / world model</td>
+        <td><code>(t, y, x)</code></td>
+        <td>channel 切三塊：time 用 <code>t</code>，height 用 <code>y</code>，width 用 <code>x</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. 3D RoPE 的 channel 分配圖</h2>
+  <p>假設 attention head dim 是 <code>96</code>，簡單版本可以切成三等分：</p>
+  <div class="diagram">
+    <div class="axis-label">hidden dim</div>
+    <div class="bar">
+      <div class="seg t">t RoPE<br/>32 dims</div>
+      <div class="seg y">y RoPE<br/>32 dims</div>
+      <div class="seg x">x RoPE<br/>32 dims</div>
+    </div>
+  </div>
+  <p>每一塊裡面還是兩兩一組：</p>
+  <div class="formula">t block: dim 0,1 rotate by theta_t; dim 2,3 rotate by theta_t; ...
+y block: dim 32,33 rotate by theta_y; dim 34,35 rotate by theta_y; ...
+x block: dim 64,65 rotate by theta_x; dim 66,67 rotate by theta_x; ...</div>
+
+  <div class="note">注意：有些 implementation 不是 interleaved pair <code>(0,1), (2,3)</code>，而是 rotate-half convention，例如前半和後半配對。但概念一樣：每個 axis 都是在自己的 channel block 上做 pairwise rotation。</div>
+
+  <h2>5. PyTorch：3D RoPE for flattened video tokens</h2>
+  <p>這個版本吃 flattened tokens：</p>
+  <div class="formula">x:            [B, N, D]
+positions_3d: [N, 3]  # each token has (t, y, x)
+return:       [B, N, D]</div>
+
+  <div class="code-card">
+    <div class="code-title"><span><span class="dot"></span>Python</span><span>syntax highlighted</span></div>
+    <div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_rope_1d_to_axis</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">positions</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">base</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10000.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply 1D RoPE to one chunk of channels.</span>
+
+<span class="sd">    x:</span>
+<span class="sd">        [B, N, d_axis]</span>
+
+<span class="sd">    positions:</span>
+<span class="sd">        [N]</span>
+
+<span class="sd">    returns:</span>
+<span class="sd">        [B, N, d_axis]</span>
+
+<span class="sd">    This uses the same interleaved pair convention as your code:</span>
+<span class="sd">        (dim 0, dim 1), (dim 2, dim 3), ...</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">d_axis</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">assert</span> <span class="n">d_axis</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;RoPE channel chunk must be even.&quot;</span>
+
+    <span class="n">half</span> <span class="o">=</span> <span class="n">d_axis</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">device</span>
+
+    <span class="c1"># Use float32 for sin/cos stability, then cast back to x.dtype.</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">half</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">inv_freq</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">base</span> <span class="o">**</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">i</span> <span class="o">/</span> <span class="n">d_axis</span><span class="p">))</span>
+
+    <span class="n">positions</span> <span class="o">=</span> <span class="n">positions</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+    <span class="n">angles</span> <span class="o">=</span> <span class="n">positions</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">inv_freq</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+    <span class="c1"># [N, half]</span>
+
+    <span class="n">cos</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">angles</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">sin</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">angles</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="c1"># [1, N, half], broadcast over batch</span>
+
+    <span class="n">x_pairs</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">half</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">x1</span> <span class="o">=</span> <span class="n">x_pairs</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+    <span class="n">x2</span> <span class="o">=</span> <span class="n">x_pairs</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
+
+    <span class="n">out1</span> <span class="o">=</span> <span class="n">x1</span> <span class="o">*</span> <span class="n">cos</span> <span class="o">-</span> <span class="n">x2</span> <span class="o">*</span> <span class="n">sin</span>
+    <span class="n">out2</span> <span class="o">=</span> <span class="n">x1</span> <span class="o">*</span> <span class="n">sin</span> <span class="o">+</span> <span class="n">x2</span> <span class="o">*</span> <span class="n">cos</span>
+
+    <span class="n">out</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">out1</span><span class="p">,</span> <span class="n">out2</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">d_axis</span><span class="p">)</span>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_rope_3d_flat</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">positions_3d</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">base</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10000.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    3D RoPE for flattened spatiotemporal tokens.</span>
+
+<span class="sd">    x:</span>
+<span class="sd">        [B, N, D]</span>
+
+<span class="sd">    positions_3d:</span>
+<span class="sd">        [N, 3], where each row is (t, y, x)</span>
+
+<span class="sd">    returns:</span>
+<span class="sd">        [B, N, D]</span>
+
+<span class="sd">    Simple equal-split version:</span>
+<span class="sd">        first  1/3 channels use t</span>
+<span class="sd">        second 1/3 channels use y</span>
+<span class="sd">        last   1/3 channels use x</span>
+
+<span class="sd">    Requirement:</span>
+<span class="sd">        D % 6 == 0</span>
+<span class="sd">    because each of the 3 chunks must have even dimension.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">assert</span> <span class="n">positions_3d</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">D</span> <span class="o">%</span> <span class="mi">3</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;D must be divisible by 3 for equal t/y/x split.&quot;</span>
+
+    <span class="n">d_axis</span> <span class="o">=</span> <span class="n">D</span> <span class="o">//</span> <span class="mi">3</span>
+    <span class="k">assert</span> <span class="n">d_axis</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Each axis chunk must be even. So D should be divisible by 6.&quot;</span>
+
+    <span class="n">t_pos</span> <span class="o">=</span> <span class="n">positions_3d</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span>
+    <span class="n">y_pos</span> <span class="o">=</span> <span class="n">positions_3d</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span>
+    <span class="n">x_pos</span> <span class="o">=</span> <span class="n">positions_3d</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span>
+
+    <span class="n">x_t</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">:</span><span class="n">d_axis</span><span class="p">]</span>
+    <span class="n">x_y</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">d_axis</span><span class="p">:</span><span class="mi">2</span> <span class="o">*</span> <span class="n">d_axis</span><span class="p">]</span>
+    <span class="n">x_x</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">d_axis</span><span class="p">:]</span>
+
+    <span class="n">out_t</span> <span class="o">=</span> <span class="n">apply_rope_1d_to_axis</span><span class="p">(</span><span class="n">x_t</span><span class="p">,</span> <span class="n">t_pos</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">)</span>
+    <span class="n">out_y</span> <span class="o">=</span> <span class="n">apply_rope_1d_to_axis</span><span class="p">(</span><span class="n">x_y</span><span class="p">,</span> <span class="n">y_pos</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">)</span>
+    <span class="n">out_x</span> <span class="o">=</span> <span class="n">apply_rope_1d_to_axis</span><span class="p">(</span><span class="n">x_x</span><span class="p">,</span> <span class="n">x_pos</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">out_t</span><span class="p">,</span> <span class="n">out_y</span><span class="p">,</span> <span class="n">out_x</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+  </div>
+
+  <h2>6. PyTorch：直接處理 video grid <code>[B, T, H, W, D]</code></h2>
+  <p>這個 wrapper 會自動建立 <code>(t, y, x)</code> meshgrid，然後 flatten 成 <code>N = T * H * W</code>。</p>
+
+  <div class="code-card">
+    <div class="code-title"><span><span class="dot"></span>Python</span><span>syntax highlighted</span></div>
+    <div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">build_3d_positions</span><span class="p">(</span>
+    <span class="n">T</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">H</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">W</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">device</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Build flattened 3D positions in raster order.</span>
+
+<span class="sd">    returns:</span>
+<span class="sd">        [T * H * W, 3], each row is (t, y, x)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">T</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">W</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
+
+    <span class="n">tt</span><span class="p">,</span> <span class="n">yy</span><span class="p">,</span> <span class="n">xx</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">&quot;ij&quot;</span><span class="p">)</span>
+    <span class="n">positions_3d</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">tt</span><span class="p">,</span> <span class="n">yy</span><span class="p">,</span> <span class="n">xx</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">positions_3d</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">T</span> <span class="o">*</span> <span class="n">H</span> <span class="o">*</span> <span class="n">W</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_rope_3d_video</span><span class="p">(</span>
+    <span class="n">video_tokens</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">base</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10000.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    3D RoPE for video tokens.</span>
+
+<span class="sd">    video_tokens:</span>
+<span class="sd">        [B, T, H, W, D]</span>
+
+<span class="sd">    returns:</span>
+<span class="sd">        [B, T, H, W, D]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">B</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="n">video_tokens</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">N</span> <span class="o">=</span> <span class="n">T</span> <span class="o">*</span> <span class="n">H</span> <span class="o">*</span> <span class="n">W</span>
+
+    <span class="n">x_flat</span> <span class="o">=</span> <span class="n">video_tokens</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">D</span><span class="p">)</span>
+    <span class="n">positions_3d</span> <span class="o">=</span> <span class="n">build_3d_positions</span><span class="p">(</span><span class="n">T</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">video_tokens</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+    <span class="n">out_flat</span> <span class="o">=</span> <span class="n">apply_rope_3d_flat</span><span class="p">(</span><span class="n">x_flat</span><span class="p">,</span> <span class="n">positions_3d</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">out_flat</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">,</span> <span class="n">D</span><span class="p">)</span>
+</pre></div>
+  </div>
+
+  <h2>7. Quick test</h2>
+  <div class="code-card">
+    <div class="code-title"><span><span class="dot"></span>Python</span><span>syntax highlighted</span></div>
+    <div class="highlight"><pre><span></span><span class="n">B</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">96</span>
+<span class="n">video_tokens</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">,</span> <span class="n">D</span><span class="p">)</span>
+
+<span class="n">out</span> <span class="o">=</span> <span class="n">apply_rope_3d_video</span><span class="p">(</span><span class="n">video_tokens</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="c1"># torch.Size([2, 4, 8, 8, 96])</span>
+</pre></div>
+  </div>
+
+  <h2>8. 一句話總結</h2>
+  <div class="formula">你的 batched RoPE code:
+    positions = [seq_len]
+    =&gt; 1D RoPE
+
+3D RoPE:
+    positions = [seq_len, 3]  # (t, y, x)
+    =&gt; split channels into t/y/x chunks
+    =&gt; apply the same 1D RoPE building block to each chunk</div>
+</main>
+</body>
+</html>

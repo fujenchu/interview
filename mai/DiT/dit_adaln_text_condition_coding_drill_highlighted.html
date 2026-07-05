@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DiT AdaLN + Text Condition Coding Drill — Highlighted</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#ffffff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#7c3aed; --accent2:#2563eb; --good:#dcfce7; --bad:#fee2e2;
+  --code-bg:#0b1020; --code-fg:#e5e7eb;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.7;
+}
+.page { max-width:1120px; margin:0 auto; padding:32px 18px 80px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#f5f3ff,#fff); }
+h1 { font-size:38px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:26px; line-height:1.25; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h3 { font-size:20px; margin:22px 0 8px; }
+p { margin:12px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0;
+}
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; }
+.warn { background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; padding:12px 14px; }
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:15px; }
+th,td { border:1px solid var(--border); padding:10px 12px; text-align:left; vertical-align:top; }
+th { background:#f1f5f9; }
+.pill { display:inline-block; background:#ede9fe; color:#5b21b6; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:800; margin:3px 4px 3px 0; }
+.svgbox { width:100%; overflow-x:auto; margin:14px 0; border:1px solid var(--border); border-radius:14px; background:#fff; }
+svg { max-width:100%; height:auto; display:block; }
+.editor-toolbar {
+  display:flex; gap:10px; flex-wrap:wrap; margin:16px 0 10px;
+}
+button {
+  border:0; border-radius:10px; padding:9px 13px; font-weight:700; cursor:pointer;
+  background:#ede9fe; color:#5b21b6;
+}
+button:hover { filter:brightness(.97); }
+.code-editor {
+  width:100%; min-height:360px; resize:vertical; border:1px solid rgba(148,163,184,.55);
+  border-radius:14px; padding:16px 18px; background:var(--code-bg); color:var(--code-fg);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; tab-size:4; outline:none;
+  box-shadow:0 10px 24px rgba(15,23,42,.13);
+}
+
+.editor-container {
+  position: relative;
+  width: 100%;
+  min-height: 360px;
+  border: 1px solid rgba(148,163,184,.55);
+  border-radius: 14px;
+  background: var(--code-bg);
+  box-shadow: 0 10px 24px rgba(15,23,42,.13);
+  overflow: hidden;
+}
+.editor-container .code-editor {
+  position: relative;
+  z-index: 2;
+  min-height: 360px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: transparent;
+  caret-color: #e5e7eb;
+  -webkit-text-fill-color: transparent;
+  overflow: auto;
+}
+.editor-highlight {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  margin: 0;
+  padding: 16px 18px;
+  overflow: auto;
+  white-space: pre;
+  pointer-events: none;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size: 14px;
+  line-height: 1.55;
+  tab-size: 4;
+  color: #e5e7eb;
+}
+.editor-highlight code {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
+}
+.solution-box pre code .kw,
+.editor-highlight .kw { color:#60a5fa; font-weight:700; }
+.solution-box pre code .fn,
+.editor-highlight .fn { color:#a78bfa; font-weight:700; }
+.solution-box pre code .cls,
+.editor-highlight .cls { color:#34d399; font-weight:700; }
+.solution-box pre code .str,
+.editor-highlight .str { color:#fbbf24; }
+.solution-box pre code .com,
+.editor-highlight .com { color:#94a3b8; font-style:italic; }
+.solution-box pre code .num,
+.editor-highlight .num { color:#f472b6; }
+.solution-box pre code .builtin,
+.editor-highlight .builtin { color:#2dd4bf; }
+.solution-box pre code.hl-code { color:#e5e7eb; }
+
+.result {
+  margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--border);
+  background:#f8fafc; font-size:14px;
+}
+.result.pass { background:#ecfdf5; border-color:#bbf7d0; }
+.result.fail { background:#fff1f2; border-color:#fecdd3; }
+.result ul { margin:8px 0 0; padding-left:22px; }
+.solution-box {
+  margin-top:14px; background:#f8fafc; border:1px solid var(--border); border-radius:14px; padding:10px 12px;
+}
+.solution-box pre {
+  margin:12px 0 0; padding:16px; background:#0b1020; color:#e5e7eb; border-radius:10px; overflow-x:auto;
+}
+.solution-box code {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:13.5px; line-height:1.55; white-space:pre;
+}
+.toc a { color:#5b21b6; text-decoration:none; font-weight:700; margin-right:10px; }
+.footer { color:var(--muted); font-size:13px; margin-top:24px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>DiT AdaLN + Text Condition Coding Drill — Highlighted</h1>
+<p>這份是面試練習用，不追求 production 完整度。Code editor 已加上簡單 syntax highlighting。目標是把 <b>text condition</b>、<b>cross-attention</b>、<b>LayerNorm vs AdaLN</b>、<b>AdaLN block</b> 寫到手熟。</p>
+<div>
+<span class="pill">Text → [B,N_text,D]</span>
+<span class="pill">Cross Attention</span>
+<span class="pill">LayerNorm vs AdaLN</span>
+<span class="pill">AdaLN Block</span>
+<span class="pill">Condition Fusion</span>
+</div>
+</section>
+
+<section class="card">
+<h2>0. Mental model</h2>
+<div class="svgbox">
+<svg width="1080" height="430" viewBox="0 0 1080 430" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+  <rect x="25" y="25" width="1030" height="350" rx="20" fill="#fff" stroke="#e5e7eb"/>
+  <text x="55" y="65" font-size="24" font-weight="800" fill="#111827">Text condition + AdaLN in DiT</text>
+
+  <rect x="70" y="130" width="190" height="70" rx="14" fill="#eff6ff" stroke="#2563eb"/>
+  <text x="92" y="160" font-size="14" fill="#1e3a8a">"cat is on a skateboard"</text>
+  <text x="108" y="184" font-size="13" fill="#475569">raw text</text>
+
+  <line x1="280" y1="165" x2="365" y2="165" stroke="#7c3aed" stroke-width="4" marker-end="url(#arr)"/>
+  <text x="292" y="142" font-size="13" fill="#5b21b6">tokenizer</text>
+
+  <rect x="390" y="130" width="160" height="70" rx="14" fill="#f5f3ff" stroke="#7c3aed"/>
+  <text x="430" y="160" font-size="15" fill="#5b21b6">input_ids</text>
+  <text x="425" y="184" font-size="13" fill="#475569">[B, N_text]</text>
+
+  <line x1="570" y1="165" x2="655" y2="165" stroke="#7c3aed" stroke-width="4" marker-end="url(#arr)"/>
+  <text x="582" y="142" font-size="13" fill="#5b21b6">text encoder</text>
+
+  <rect x="680" y="130" width="175" height="70" rx="14" fill="#ecfdf5" stroke="#16a34a"/>
+  <text x="708" y="160" font-size="15" fill="#166534">text tokens</text>
+  <text x="712" y="184" font-size="13" fill="#475569">[B,N_text,D]</text>
+
+  <line x1="765" y1="210" x2="765" y2="265" stroke="#7c3aed" stroke-width="4" marker-end="url(#arr)"/>
+  <text x="778" y="240" font-size="13" fill="#5b21b6">cross-attn K/V</text>
+
+  <rect x="600" y="285" width="330" height="70" rx="14" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="630" y="315" font-size="15" fill="#111827">image tokens attend to text tokens</text>
+  <text x="646" y="339" font-size="13" fill="#475569">Q=image, K/V=text</text>
+
+  <rect x="70" y="270" width="190" height="70" rx="14" fill="#fffbeb" stroke="#fde68a"/>
+  <text x="99" y="300" font-size="15" fill="#92400e">timestep cond</text>
+  <text x="112" y="324" font-size="13" fill="#475569">[B,D]</text>
+
+  <line x1="280" y1="305" x2="395" y2="305" stroke="#7c3aed" stroke-width="4" marker-end="url(#arr)"/>
+
+  <rect x="420" y="270" width="140" height="70" rx="14" fill="#fee2e2" stroke="#fca5a5"/>
+  <text x="452" y="300" font-size="15" fill="#991b1b">AdaLN</text>
+  <text x="434" y="324" font-size="13" fill="#475569">shift/scale/gate</text>
+</svg>
+</div>
+
+<table>
+<thead>
+<tr><th></th><th>γ/β 對誰客製化</th><th>形狀</th><th>自由度</th></tr>
+</thead>
+<tbody>
+<tr><td><b>LayerNorm</b></td><td>全部共用一組</td><td><code>[D]</code></td><td>最死板</td></tr>
+<tr><td><b>AdaLN</b></td><td>每個 sample 一組，由 condition 產生</td><td><code>[B, D]</code></td><td>中等</td></tr>
+</tbody>
+</table>
+
+<div class="good">
+<b>記法：</b> LayerNorm 的 affine 是固定參數；AdaLN 的 affine 是 condition-dependent。也就是每張圖 / 每個 timestep / 每個 prompt 可以有不同的 shift/scale。
+</div>
+</section>
+
+<section class="card toc">
+<h2>Exercises</h2>
+<a href="#text_condition">1 Text condition</a>
+<a href="#cross_attention">2 Cross-attention</a>
+<a href="#modulate">3 Modulate</a>
+<a href="#adaln_block">4 AdaLN block</a>
+<a href="#condition_fusion">5 Fusion</a>
+</section>
+
+
+<section class="card exercise" id="text_condition">
+  <h2>Exercise 1 — Text condition pipeline</h2>
+  <p><b>Goal:</b> 把 text encoder output 從 [B, N_text, D_text] project 到 DiT hidden dim [B, N_text, D]。</p>
+  <div class="note">Implement `TextConditionProjector`.<br><br>面試講法：<br>&quot;cat is on a skateboard&quot; → tokenizer → `input_ids [B, N_text]` → text encoder → `[B, N_text, D_text]` → projection → `[B, N_text, D]`.<br><br>這題只寫 projection，不用真的寫 tokenizer / CLIP / T5。</div>
+
+  <div class="editor-toolbar">
+    <button onclick="checkExercise('text_condition')">Check</button>
+    <button onclick="showSolution('text_condition')">Show solution</button>
+    <button onclick="resetExercise('text_condition')">Reset</button>
+  </div>
+
+  <textarea class="code-editor" id="text_condition-editor" spellcheck="false">import torch
+import torch.nn as nn
+
+
+class TextConditionProjector(nn.Module):
+    &quot;&quot;&quot;
+    text_feats:
+        [B, N_text, D_text]
+
+    returns:
+        [B, N_text, D]
+    &quot;&quot;&quot;
+    def __init__(self, text_dim, hidden_dim):
+        super().__init__()
+
+        # TODO: define projection layer
+        self.proj = None
+
+    def forward(self, text_feats):
+        # TODO: project text_feats to DiT hidden dim
+        return text_feats</textarea>
+
+  <div class="result" id="text_condition-result"></div>
+
+  <details class="solution-box" id="text_condition-solution">
+    <summary>Solution</summary>
+    <pre><code>import torch
+import torch.nn as nn
+
+
+class TextConditionProjector(nn.Module):
+    &quot;&quot;&quot;
+    text_feats:
+        [B, N_text, D_text]
+
+    returns:
+        [B, N_text, D]
+    &quot;&quot;&quot;
+    def __init__(self, text_dim, hidden_dim):
+        super().__init__()
+
+        self.proj = nn.Linear(text_dim, hidden_dim)
+
+    def forward(self, text_feats):
+        return self.proj(text_feats)
+
+
+# shape sanity check
+B, N_text, D_text, D = 2, 6, 1024, 768
+text_feats = torch.randn(B, N_text, D_text)
+
+model = TextConditionProjector(D_text, D)
+out = model(text_feats)
+
+print(out.shape)
+# torch.Size([2, 6, 768])</code></pre>
+  </details>
+
+  <script type="application/json" id="text_condition-checks">[{&quot;label&quot;: &quot;uses nn.Linear(text_dim, hidden_dim)&quot;, &quot;regex&quot;: &quot;nn\\.Linear\\s*\\(\\s*text_dim\\s*,\\s*hidden_dim\\s*\\)&quot;}, {&quot;label&quot;: &quot;forward applies self.proj(text_feats)&quot;, &quot;regex&quot;: &quot;self\\.proj\\s*\\(\\s*text_feats\\s*\\)&quot;}, {&quot;label&quot;: &quot;does not flatten N_text away&quot;, &quot;regex_not&quot;: &quot;flatten\\s*\\(&quot;}]</script>
+  <script type="application/json" id="text_condition-starter">&quot;import torch\nimport torch.nn as nn\n\n\nclass TextConditionProjector(nn.Module):\n    \&quot;\&quot;\&quot;\n    text_feats:\n        [B, N_text, D_text]\n\n    returns:\n        [B, N_text, D]\n    \&quot;\&quot;\&quot;\n    def __init__(self, text_dim, hidden_dim):\n        super().__init__()\n\n        # TODO: define projection layer\n        self.proj = None\n\n    def forward(self, text_feats):\n        # TODO: project text_feats to DiT hidden dim\n        return text_feats&quot;</script>
+</section>
+
+
+<section class="card exercise" id="cross_attention">
+  <h2>Exercise 2 — Cross-attention: image tokens attend to text tokens</h2>
+  <p><b>Goal:</b> image tokens 當 Q，text tokens 當 K/V。輸出 shape 跟 image tokens 一樣 `[B, N_img, D]`。</p>
+  <div class="note">Implement simplified multi-head cross-attention.<br><br>Inputs:<br>- `x`: image tokens `[B, N_img, D]`<br>- `context`: text tokens `[B, N_text, D]`<br><br>Core idea:<br>- `q = Linear(x)`<br>- `k, v = Linear(context)`<br>- `attn = softmax(q @ k.T / sqrt(head_dim))`<br>- `out = attn @ v`<br><br>Optional `context_mask`:<br>- shape `[B, N_text]`<br>- True = real text token<br>- False = padding</div>
+
+  <div class="editor-toolbar">
+    <button onclick="checkExercise('cross_attention')">Check</button>
+    <button onclick="showSolution('cross_attention')">Show solution</button>
+    <button onclick="resetExercise('cross_attention')">Reset</button>
+  </div>
+
+  <textarea class="code-editor" id="cross_attention-editor" spellcheck="false">import torch
+import torch.nn as nn
+
+
+class CrossAttention(nn.Module):
+    &quot;&quot;&quot;
+    x:
+        image tokens [B, N_img, D]
+
+    context:
+        text tokens [B, N_text, D]
+
+    context_mask:
+        [B, N_text], True = keep, False = mask out
+    &quot;&quot;&quot;
+    def __init__(self, dim, num_heads):
+        super().__init__()
+
+        assert dim % num_heads == 0
+
+        self.dim = dim
+        self.num_heads = num_heads
+        self.head_dim = dim // num_heads
+        self.scale = self.head_dim ** -0.5
+
+        # TODO: q from image tokens
+        self.q = None
+
+        # TODO: k/v from text tokens
+        self.kv = None
+
+        self.proj = nn.Linear(dim, dim)
+
+    def forward(self, x, context, context_mask=None):
+        B, N_img, D = x.shape
+        _, N_text, _ = context.shape
+
+        # TODO: compute q from x
+        q = None
+
+        # TODO: compute k, v from context
+        k = None
+        v = None
+
+        # TODO: attention scores [B, heads, N_img, N_text]
+        attn = None
+
+        # TODO: optional mask before softmax
+        if context_mask is not None:
+            pass
+
+        # TODO: softmax and weighted sum
+        out = None
+
+        return out</textarea>
+
+  <div class="result" id="cross_attention-result"></div>
+
+  <details class="solution-box" id="cross_attention-solution">
+    <summary>Solution</summary>
+    <pre><code>import torch
+import torch.nn as nn
+
+
+class CrossAttention(nn.Module):
+    &quot;&quot;&quot;
+    x:
+        image tokens [B, N_img, D]
+
+    context:
+        text tokens [B, N_text, D]
+
+    context_mask:
+        [B, N_text], True = keep, False = mask out
+    &quot;&quot;&quot;
+    def __init__(self, dim, num_heads):
+        super().__init__()
+
+        assert dim % num_heads == 0
+
+        self.dim = dim
+        self.num_heads = num_heads
+        self.head_dim = dim // num_heads
+        self.scale = self.head_dim ** -0.5
+
+        self.q = nn.Linear(dim, dim)
+        self.kv = nn.Linear(dim, 2 * dim)
+        self.proj = nn.Linear(dim, dim)
+
+    def forward(self, x, context, context_mask=None):
+        B, N_img, D = x.shape
+        _, N_text, _ = context.shape
+
+        q = self.q(x)
+        q = q.view(B, N_img, self.num_heads, self.head_dim)
+        q = q.transpose(1, 2)
+        # q: [B, heads, N_img, head_dim]
+
+        kv = self.kv(context)
+        kv = kv.view(B, N_text, 2, self.num_heads, self.head_dim)
+        kv = kv.permute(2, 0, 3, 1, 4)
+        k, v = kv[0], kv[1]
+        # k/v: [B, heads, N_text, head_dim]
+
+        attn = (q @ k.transpose(-2, -1)) * self.scale
+        # attn: [B, heads, N_img, N_text]
+
+        if context_mask is not None:
+            mask = context_mask[:, None, None, :]
+            attn = attn.masked_fill(~mask, float(&quot;-inf&quot;))
+
+        attn = attn.softmax(dim=-1)
+
+        out = attn @ v
+        # out: [B, heads, N_img, head_dim]
+
+        out = out.transpose(1, 2).reshape(B, N_img, D)
+        out = self.proj(out)
+
+        return out
+
+
+# shape sanity check
+B, N_img, N_text, D = 2, 1024, 6, 768
+x = torch.randn(B, N_img, D)
+text = torch.randn(B, N_text, D)
+mask = torch.ones(B, N_text, dtype=torch.bool)
+
+cross_attn = CrossAttention(D, num_heads=12)
+out = cross_attn(x, text, mask)
+
+print(out.shape)
+# torch.Size([2, 1024, 768])</code></pre>
+  </details>
+
+  <script type="application/json" id="cross_attention-checks">[{&quot;label&quot;: &quot;q comes from x via Linear(dim, dim)&quot;, &quot;regex&quot;: &quot;self\\.q\\s*=\\s*nn\\.Linear\\s*\\(\\s*dim\\s*,\\s*dim\\s*\\)&quot;}, {&quot;label&quot;: &quot;kv comes from context via Linear(dim, 2*dim)&quot;, &quot;regex&quot;: &quot;self\\.kv\\s*=\\s*nn\\.Linear\\s*\\(\\s*dim\\s*,\\s*2\\s*\\*\\s*dim\\s*\\)&quot;}, {&quot;label&quot;: &quot;attention uses q @ k.transpose(-2, -1)&quot;, &quot;regex&quot;: &quot;q\\s*@\\s*k\\.transpose\\s*\\(\\s*-2\\s*,\\s*-1\\s*\\)&quot;}, {&quot;label&quot;: &quot;mask is applied before softmax using -inf&quot;, &quot;regex&quot;: &quot;masked_fill\\s*\\(\\s*~\\s*mask\\s*,\\s*float\\s*\\(\\s*[\\\&quot;&#x27;]-inf[\\\&quot;&#x27;]\\s*\\)\\s*\\)&quot;}, {&quot;label&quot;: &quot;softmax over text dimension&quot;, &quot;regex&quot;: &quot;\\.softmax\\s*\\(\\s*dim\\s*=\\s*-1\\s*\\)&quot;}]</script>
+  <script type="application/json" id="cross_attention-starter">&quot;import torch\nimport torch.nn as nn\n\n\nclass CrossAttention(nn.Module):\n    \&quot;\&quot;\&quot;\n    x:\n        image tokens [B, N_img, D]\n\n    context:\n        text tokens [B, N_text, D]\n\n    context_mask:\n        [B, N_text], True = keep, False = mask out\n    \&quot;\&quot;\&quot;\n    def __init__(self, dim, num_heads):\n        super().__init__()\n\n        assert dim % num_heads == 0\n\n        self.dim = dim\n        self.num_heads = num_heads\n        self.head_dim = dim // num_heads\n        self.scale = self.head_dim ** -0.5\n\n        # TODO: q from image tokens\n        self.q = None\n\n        # TODO: k/v from text tokens\n        self.kv = None\n\n        self.proj = nn.Linear(dim, dim)\n\n    def forward(self, x, context, context_mask=None):\n        B, N_img, D = x.shape\n        _, N_text, _ = context.shape\n\n        # TODO: compute q from x\n        q = None\n\n        # TODO: compute k, v from context\n        k = None\n        v = None\n\n        # TODO: attention scores [B, heads, N_img, N_text]\n        attn = None\n\n        # TODO: optional mask before softmax\n        if context_mask is not None:\n            pass\n\n        # TODO: softmax and weighted sum\n        out = None\n\n        return out&quot;</script>
+</section>
+
+
+<section class="card exercise" id="modulate">
+  <h2>Exercise 3 — AdaLN modulate</h2>
+  <p><b>Goal:</b> 理解 LayerNorm vs AdaLN 的核心：LN 的 gamma/beta 固定；AdaLN 的 shift/scale 由 condition 每個 sample 產生。</p>
+  <div class="note">Implement `modulate`.<br><br>AdaLN 常見公式：<br>`modulate(norm(x), shift, scale) = norm(x) * (1 + scale) + shift`<br><br>Shapes:<br>- `x`: `[B, N, D]`<br>- `shift`: `[B, D]`<br>- `scale`: `[B, D]`<br><br>注意要把 `[B, D]` broadcast 成 `[B, 1, D]`。</div>
+
+  <div class="editor-toolbar">
+    <button onclick="checkExercise('modulate')">Check</button>
+    <button onclick="showSolution('modulate')">Show solution</button>
+    <button onclick="resetExercise('modulate')">Reset</button>
+  </div>
+
+  <textarea class="code-editor" id="modulate-editor" spellcheck="false">import torch
+
+
+def modulate(x, shift, scale):
+    &quot;&quot;&quot;
+    x:
+        [B, N, D]
+
+    shift:
+        [B, D]
+
+    scale:
+        [B, D]
+
+    returns:
+        [B, N, D]
+    &quot;&quot;&quot;
+    # TODO: apply AdaLN modulation
+    return x</textarea>
+
+  <div class="result" id="modulate-result"></div>
+
+  <details class="solution-box" id="modulate-solution">
+    <summary>Solution</summary>
+    <pre><code>import torch
+
+
+def modulate(x, shift, scale):
+    &quot;&quot;&quot;
+    x:
+        [B, N, D]
+
+    shift:
+        [B, D]
+
+    scale:
+        [B, D]
+
+    returns:
+        [B, N, D]
+    &quot;&quot;&quot;
+    return x * (1.0 + scale[:, None, :]) + shift[:, None, :]
+
+
+# shape sanity check
+B, N, D = 2, 1024, 768
+
+x = torch.randn(B, N, D)
+shift = torch.randn(B, D)
+scale = torch.randn(B, D)
+
+out = modulate(x, shift, scale)
+
+print(out.shape)
+# torch.Size([2, 1024, 768])</code></pre>
+  </details>
+
+  <script type="application/json" id="modulate-checks">[{&quot;label&quot;: &quot;uses scale[:, None, :]&quot;, &quot;regex&quot;: &quot;scale\\s*\\[\\s*:\\s*,\\s*None\\s*,\\s*:\\s*\\]&quot;}, {&quot;label&quot;: &quot;uses shift[:, None, :]&quot;, &quot;regex&quot;: &quot;shift\\s*\\[\\s*:\\s*,\\s*None\\s*,\\s*:\\s*\\]&quot;}, {&quot;label&quot;: &quot;uses 1 + scale&quot;, &quot;regex&quot;: &quot;1\\.?0?\\s*\\+\\s*scale|scale\\s*\\+\\s*1\\.?0?&quot;}]</script>
+  <script type="application/json" id="modulate-starter">&quot;import torch\n\n\ndef modulate(x, shift, scale):\n    \&quot;\&quot;\&quot;\n    x:\n        [B, N, D]\n\n    shift:\n        [B, D]\n\n    scale:\n        [B, D]\n\n    returns:\n        [B, N, D]\n    \&quot;\&quot;\&quot;\n    # TODO: apply AdaLN modulation\n    return x&quot;</script>
+</section>
+
+
+<section class="card exercise" id="adaln_block">
+  <h2>Exercise 4 — AdaLN DiT block</h2>
+  <p><b>Goal:</b> 寫一個簡化版 AdaLN Transformer block。condition `[B,D]` 產生每個 sample 專屬的 shift/scale/gate。</p>
+  <div class="note">Implement simplified AdaLN block.<br><br>Inputs:<br>- `x`: image tokens `[B, N, D]`<br>- `cond`: condition vector `[B, D]`<br>  - 可以來自 timestep embedding<br>  - 也可以是 timestep + class/text pooled embedding<br><br>Condition MLP outputs 6 groups:<br>- shift_msa, scale_msa, gate_msa<br>- shift_mlp, scale_mlp, gate_mlp<br><br>這就是 DiT / AdaLN-Zero 類似精神。</div>
+
+  <div class="editor-toolbar">
+    <button onclick="checkExercise('adaln_block')">Check</button>
+    <button onclick="showSolution('adaln_block')">Show solution</button>
+    <button onclick="resetExercise('adaln_block')">Reset</button>
+  </div>
+
+  <textarea class="code-editor" id="adaln_block-editor" spellcheck="false">import torch
+import torch.nn as nn
+
+
+def modulate(x, shift, scale):
+    # TODO
+    return x
+
+
+class AdaLNBlock(nn.Module):
+    &quot;&quot;&quot;
+    x:
+        [B, N, D]
+
+    cond:
+        [B, D]
+    &quot;&quot;&quot;
+    def __init__(self, dim, num_heads, mlp_ratio=4):
+        super().__init__()
+
+        self.norm1 = nn.LayerNorm(dim, elementwise_affine=False)
+        self.attn = nn.MultiheadAttention(
+            dim,
+            num_heads,
+            batch_first=True,
+        )
+
+        self.norm2 = nn.LayerNorm(dim, elementwise_affine=False)
+        self.mlp = nn.Sequential(
+            nn.Linear(dim, mlp_ratio * dim),
+            nn.GELU(),
+            nn.Linear(mlp_ratio * dim, dim),
+        )
+
+        # TODO: condition -&gt; 6 * dim
+        self.adaLN = None
+
+    def forward(self, x, cond):
+        # TODO: split condition into 6 parts
+        # shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp = ...
+
+        # TODO: attention branch with AdaLN
+        # h = ...
+        # x = x + gate_msa[:, None, :] * h
+
+        # TODO: mlp branch with AdaLN
+        # h = ...
+        # x = x + gate_mlp[:, None, :] * h
+
+        return x</textarea>
+
+  <div class="result" id="adaln_block-result"></div>
+
+  <details class="solution-box" id="adaln_block-solution">
+    <summary>Solution</summary>
+    <pre><code>import torch
+import torch.nn as nn
+
+
+def modulate(x, shift, scale):
+    return x * (1.0 + scale[:, None, :]) + shift[:, None, :]
+
+
+class AdaLNBlock(nn.Module):
+    &quot;&quot;&quot;
+    x:
+        [B, N, D]
+
+    cond:
+        [B, D]
+    &quot;&quot;&quot;
+    def __init__(self, dim, num_heads, mlp_ratio=4):
+        super().__init__()
+
+        self.norm1 = nn.LayerNorm(dim, elementwise_affine=False)
+        self.attn = nn.MultiheadAttention(
+            dim,
+            num_heads,
+            batch_first=True,
+        )
+
+        self.norm2 = nn.LayerNorm(dim, elementwise_affine=False)
+        self.mlp = nn.Sequential(
+            nn.Linear(dim, mlp_ratio * dim),
+            nn.GELU(),
+            nn.Linear(mlp_ratio * dim, dim),
+        )
+
+        self.adaLN = nn.Sequential(
+            nn.SiLU(),
+            nn.Linear(dim, 6 * dim),
+        )
+
+    def forward(self, x, cond):
+        shift_msa, scale_msa, gate_msa,         shift_mlp, scale_mlp, gate_mlp = self.adaLN(cond).chunk(6, dim=-1)
+
+        h = modulate(self.norm1(x), shift_msa, scale_msa)
+        h, _ = self.attn(h, h, h, need_weights=False)
+        x = x + gate_msa[:, None, :] * h
+
+        h = modulate(self.norm2(x), shift_mlp, scale_mlp)
+        h = self.mlp(h)
+        x = x + gate_mlp[:, None, :] * h
+
+        return x
+
+
+# shape sanity check
+B, N, D = 2, 1024, 768
+
+x = torch.randn(B, N, D)
+cond = torch.randn(B, D)
+
+block = AdaLNBlock(D, num_heads=12)
+out = block(x, cond)
+
+print(out.shape)
+# torch.Size([2, 1024, 768])</code></pre>
+  </details>
+
+  <script type="application/json" id="adaln_block-checks">[{&quot;label&quot;: &quot;LayerNorm uses elementwise_affine=False&quot;, &quot;regex&quot;: &quot;LayerNorm\\s*\\(\\s*dim\\s*,\\s*elementwise_affine\\s*=\\s*False\\s*\\)&quot;}, {&quot;label&quot;: &quot;adaLN outputs 6 * dim&quot;, &quot;regex&quot;: &quot;nn\\.Linear\\s*\\(\\s*dim\\s*,\\s*6\\s*\\*\\s*dim\\s*\\)&quot;}, {&quot;label&quot;: &quot;splits condition with chunk(6, dim=-1)&quot;, &quot;regex&quot;: &quot;\\.chunk\\s*\\(\\s*6\\s*,\\s*dim\\s*=\\s*-1\\s*\\)&quot;}, {&quot;label&quot;: &quot;attention branch uses modulate(norm1(x), shift_msa, scale_msa)&quot;, &quot;regex&quot;: &quot;modulate\\s*\\(\\s*self\\.norm1\\s*\\(\\s*x\\s*\\)\\s*,\\s*shift_msa\\s*,\\s*scale_msa\\s*\\)&quot;}, {&quot;label&quot;: &quot;residual is gated by gate_msa[:, None, :]&quot;, &quot;regex&quot;: &quot;gate_msa\\s*\\[\\s*:\\s*,\\s*None\\s*,\\s*:\\s*\\]&quot;}, {&quot;label&quot;: &quot;MLP residual is gated by gate_mlp[:, None, :]&quot;, &quot;regex&quot;: &quot;gate_mlp\\s*\\[\\s*:\\s*,\\s*None\\s*,\\s*:\\s*\\]&quot;}]</script>
+  <script type="application/json" id="adaln_block-starter">&quot;import torch\nimport torch.nn as nn\n\n\ndef modulate(x, shift, scale):\n    # TODO\n    return x\n\n\nclass AdaLNBlock(nn.Module):\n    \&quot;\&quot;\&quot;\n    x:\n        [B, N, D]\n\n    cond:\n        [B, D]\n    \&quot;\&quot;\&quot;\n    def __init__(self, dim, num_heads, mlp_ratio=4):\n        super().__init__()\n\n        self.norm1 = nn.LayerNorm(dim, elementwise_affine=False)\n        self.attn = nn.MultiheadAttention(\n            dim,\n            num_heads,\n            batch_first=True,\n        )\n\n        self.norm2 = nn.LayerNorm(dim, elementwise_affine=False)\n        self.mlp = nn.Sequential(\n            nn.Linear(dim, mlp_ratio * dim),\n            nn.GELU(),\n            nn.Linear(mlp_ratio * dim, dim),\n        )\n\n        # TODO: condition -&gt; 6 * dim\n        self.adaLN = None\n\n    def forward(self, x, cond):\n        # TODO: split condition into 6 parts\n        # shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp = ...\n\n        # TODO: attention branch with AdaLN\n        # h = ...\n        # x = x + gate_msa[:, None, :] * h\n\n        # TODO: mlp branch with AdaLN\n        # h = ...\n        # x = x + gate_mlp[:, None, :] * h\n\n        return x&quot;</script>
+</section>
+
+
+<section class="card exercise" id="condition_fusion">
+  <h2>Exercise 5 — Combine timestep + pooled text condition</h2>
+  <p><b>Goal:</b> 把 timestep embedding 和 text condition pooled vector 合成 AdaLN condition `[B,D]`。</p>
+  <div class="note">Text tokens are `[B, N_text, D]`.<br><br>For a simplified interview version, pool text tokens:<br>`text_cond = text_tokens.mean(dim=1)`<br><br>Then combine with timestep embedding:<br>`cond = t_emb + text_cond`<br><br>Real models may use cross-attention and/or more complex fusion, but this is enough to explain AdaLN conditioning.</div>
+
+  <div class="editor-toolbar">
+    <button onclick="checkExercise('condition_fusion')">Check</button>
+    <button onclick="showSolution('condition_fusion')">Show solution</button>
+    <button onclick="resetExercise('condition_fusion')">Reset</button>
+  </div>
+
+  <textarea class="code-editor" id="condition_fusion-editor" spellcheck="false">import torch
+import torch.nn as nn
+
+
+class SimpleConditionFusion(nn.Module):
+    &quot;&quot;&quot;
+    t_emb:
+        [B, D]
+
+    text_tokens:
+        [B, N_text, D]
+
+    returns:
+        cond [B, D]
+    &quot;&quot;&quot;
+    def __init__(self, dim):
+        super().__init__()
+
+        # TODO: optional small MLP after fusion
+        self.mlp = None
+
+    def forward(self, t_emb, text_tokens):
+        # TODO: pool text tokens
+        text_cond = None
+
+        # TODO: combine timestep and text condition
+        cond = None
+
+        # TODO: pass through MLP
+        return cond</textarea>
+
+  <div class="result" id="condition_fusion-result"></div>
+
+  <details class="solution-box" id="condition_fusion-solution">
+    <summary>Solution</summary>
+    <pre><code>import torch
+import torch.nn as nn
+
+
+class SimpleConditionFusion(nn.Module):
+    &quot;&quot;&quot;
+    t_emb:
+        [B, D]
+
+    text_tokens:
+        [B, N_text, D]
+
+    returns:
+        cond [B, D]
+    &quot;&quot;&quot;
+    def __init__(self, dim):
+        super().__init__()
+
+        self.mlp = nn.Sequential(
+            nn.SiLU(),
+            nn.Linear(dim, dim),
+        )
+
+    def forward(self, t_emb, text_tokens):
+        text_cond = text_tokens.mean(dim=1)
+        # text_cond: [B, D]
+
+        cond = t_emb + text_cond
+        cond = self.mlp(cond)
+
+        return cond
+
+
+# shape sanity check
+B, N_text, D = 2, 6, 768
+
+t_emb = torch.randn(B, D)
+text_tokens = torch.randn(B, N_text, D)
+
+fusion = SimpleConditionFusion(D)
+cond = fusion(t_emb, text_tokens)
+
+print(cond.shape)
+# torch.Size([2, 768])</code></pre>
+  </details>
+
+  <script type="application/json" id="condition_fusion-checks">[{&quot;label&quot;: &quot;pools text tokens with mean(dim=1)&quot;, &quot;regex&quot;: &quot;text_tokens\\.mean\\s*\\(\\s*dim\\s*=\\s*1\\s*\\)&quot;}, {&quot;label&quot;: &quot;combines timestep and text condition&quot;, &quot;regex&quot;: &quot;t_emb\\s*\\+\\s*text_cond|text_cond\\s*\\+\\s*t_emb&quot;}, {&quot;label&quot;: &quot;uses a small MLP&quot;, &quot;regex&quot;: &quot;nn\\.Sequential\\s*\\(&quot;}]</script>
+  <script type="application/json" id="condition_fusion-starter">&quot;import torch\nimport torch.nn as nn\n\n\nclass SimpleConditionFusion(nn.Module):\n    \&quot;\&quot;\&quot;\n    t_emb:\n        [B, D]\n\n    text_tokens:\n        [B, N_text, D]\n\n    returns:\n        cond [B, D]\n    \&quot;\&quot;\&quot;\n    def __init__(self, dim):\n        super().__init__()\n\n        # TODO: optional small MLP after fusion\n        self.mlp = None\n\n    def forward(self, t_emb, text_tokens):\n        # TODO: pool text tokens\n        text_cond = None\n\n        # TODO: combine timestep and text condition\n        cond = None\n\n        # TODO: pass through MLP\n        return cond&quot;</script>
+</section>
+
+
+<section class="card">
+<h2>Interview cheat sheet</h2>
+<div class="math">text: "cat is on a skateboard" → tokenizer → input_ids [B,N_text] → text_encoder → [B,N_text,D_text] → proj → [B,N_text,D]</div>
+<div class="math">cross-attn: Q = image tokens [B,N_img,D], K/V = text tokens [B,N_text,D], output [B,N_img,D]</div>
+<div class="math">LayerNorm: γ,β are learned [D]; AdaLN: shift/scale/gate are generated from condition [B,D]</div>
+<div class="math">AdaLN block: norm → modulate by condition → attn/mlp → gated residual</div>
+</section>
+
+<div class="footer">Standalone offline HTML coding drill.</div>
+
+</div>
+
+<script>
+
+function escapeHtml(s) {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function highlightPython(code) {
+  let s = escapeHtml(code);
+
+  // strings first
+  s = s.replace(/(\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*')/g,
+    '<span class="str">$1</span>');
+
+  // comments
+  s = s.replace(/(#.*)$/gm, '<span class="com">$1</span>');
+
+  // decorators
+  s = s.replace(/^(\s*)(@\w+)/gm, '$1<span class="builtin">$2</span>');
+
+  // class / function names
+  s = s.replace(/\b(class)\s+([A-Za-z_]\w*)/g,
+    '<span class="kw">$1</span> <span class="cls">$2</span>');
+  s = s.replace(/\b(def)\s+([A-Za-z_]\w*)/g,
+    '<span class="kw">$1</span> <span class="fn">$2</span>');
+
+  // keywords
+  s = s.replace(/\b(import|from|as|return|if|elif|else|for|while|in|is|not|and|or|pass|None|True|False|assert|with|lambda|try|except|finally|raise|super)\b/g,
+    '<span class="kw">$1</span>');
+
+  // common torch / python builtins
+  s = s.replace(/\b(torch|nn|F|Tensor|Linear|LayerNorm|MultiheadAttention|Sequential|GELU|SiLU|Dropout|print|range|len|float|int|bool)\b/g,
+    '<span class="builtin">$1</span>');
+
+  // numbers
+  s = s.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="num">$1</span>');
+
+  return s;
+}
+
+function setupHighlightedEditors() {
+  document.querySelectorAll("textarea.code-editor").forEach((ta) => {
+    if (ta.dataset.highlighted === "1") return;
+    ta.dataset.highlighted = "1";
+
+    const wrap = document.createElement("div");
+    wrap.className = "editor-container";
+
+    const pre = document.createElement("pre");
+    pre.className = "editor-highlight";
+    const code = document.createElement("code");
+    pre.appendChild(code);
+
+    ta.parentNode.insertBefore(wrap, ta);
+    wrap.appendChild(pre);
+    wrap.appendChild(ta);
+
+    function update() {
+      code.innerHTML = highlightPython(ta.value) + "\n";
+    }
+
+    function syncScroll() {
+      pre.scrollTop = ta.scrollTop;
+      pre.scrollLeft = ta.scrollLeft;
+    }
+
+    ta.addEventListener("input", update);
+    ta.addEventListener("scroll", syncScroll);
+    ta.addEventListener("keyup", update);
+    ta.addEventListener("click", syncScroll);
+
+    update();
+  });
+}
+
+function highlightStaticSolutionCode() {
+  document.querySelectorAll(".solution-box pre code").forEach((code) => {
+    if (code.dataset.highlighted === "1") return;
+    code.dataset.highlighted = "1";
+    code.classList.add("hl-code");
+    code.innerHTML = highlightPython(code.textContent);
+  });
+}
+
+function getChecks(id) {
+  const raw = document.getElementById(id + "-checks").textContent;
+  return JSON.parse(JSON.parse('"' + raw.replace(/"/g, '\\\"') + '"'));
+}
+
+function readChecks(id) {
+  const el = document.getElementById(id + "-checks");
+  return JSON.parse(el.textContent);
+}
+
+function checkExercise(id) {
+  const code = document.getElementById(id + "-editor").value;
+  const checks = readChecks(id);
+  const result = document.getElementById(id + "-result");
+
+  let passed = 0;
+  let items = [];
+
+  for (const chk of checks) {
+    let ok = true;
+    if (chk.regex) {
+      const re = new RegExp(chk.regex, "m");
+      ok = re.test(code);
+    }
+    if (chk.regex_not) {
+      const re = new RegExp(chk.regex_not, "m");
+      ok = !re.test(code);
+    }
+    if (ok) passed += 1;
+    items.push(`<li>${ok ? "✅" : "❌"} ${chk.label}</li>`);
+  }
+
+  result.className = "result " + (passed === checks.length ? "pass" : "fail");
+  result.innerHTML = `<b>${passed} / ${checks.length} checks passed</b><ul>${items.join("")}</ul>`;
+
+  if (passed === checks.length) {
+    result.innerHTML += `<p>Looks good. Now try explaining the shapes out loud.</p>`;
+  } else {
+    result.innerHTML += `<p>Static checks are approximate; compare with solution if you're stuck.</p>`;
+  }
+}
+
+function showSolution(id) {
+  document.getElementById(id + "-solution").open = true;
+}
+
+function resetExercise(id) {
+  const starterRaw = document.getElementById(id + "-starter").textContent;
+  const starter = JSON.parse(starterRaw);
+  const editor = document.getElementById(id + "-editor");
+  editor.value = starter;
+  editor.dispatchEvent(new Event("input"));
+  const result = document.getElementById(id + "-result");
+  result.className = "result";
+  result.innerHTML = "";
+}
+
+setupHighlightedEditors();
+highlightStaticSolutionCode();
+
+document.querySelectorAll(".code-editor").forEach((ta) => {
+  ta.addEventListener("keydown", function(e) {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const start = this.selectionStart;
+      const end = this.selectionEnd;
+      this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
+      this.selectionStart = this.selectionEnd = start + 4;
+    }
+    if (e.key === "Enter") {
+      const start = this.selectionStart;
+      const lineStart = this.value.lastIndexOf("\n", start - 1) + 1;
+      const currentLine = this.value.substring(lineStart, start);
+      const indent = currentLine.match(/^\s*/)[0];
+      let extra = currentLine.trim().endsWith(":") ? "    " : "";
+      e.preventDefault();
+      this.value = this.value.substring(0, start) + "\n" + indent + extra + this.value.substring(this.selectionEnd);
+      this.selectionStart = this.selectionEnd = start + 1 + indent.length + extra.length;
+    }
+  });
+});
+</script>
+</body>
+</html>

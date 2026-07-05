@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow Matching Interactive Coding Drill — Highlighted</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#ffffff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#2563eb; --ok:#16a34a; --bad:#dc2626; --warn:#d97706;
+  --code:#0f172a; --codeText:#e5e7eb;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.65;
+}
+.page { max-width:1120px; margin:0 auto; padding:28px 16px 70px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:24px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#eef2ff,#fff); }
+h1 { margin:0 0 10px; font-size:34px; line-height:1.2; }
+h2 { margin:0 0 10px; font-size:24px; }
+p { margin:10px 0; }
+code {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px;
+}
+.grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+@media (max-width: 860px) { .grid { grid-template-columns:1fr; } }
+.prompt {
+  background:#f8fafc; border:1px solid var(--border); border-radius:14px; padding:14px;
+  white-space:pre-wrap;
+}
+.editor-shell {
+  border:1px solid #334155; border-radius:14px; overflow:hidden;
+  background:var(--code); box-shadow:0 10px 24px rgba(15,23,42,.16);
+}
+.editor-title {
+  height:34px; display:flex; align-items:center; justify-content:space-between;
+  padding:0 12px; font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  letter-spacing:.08em; color:#cbd5e1; background:#111827; border-bottom:1px solid rgba(148,163,184,.25);
+}
+.editor-wrap {
+  position:relative; height:390px; overflow:hidden; background:var(--code);
+}
+#highlight, #editor {
+  position:absolute; inset:0; margin:0; border:0; padding:16px 18px;
+  width:100%; height:100%;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; tab-size:4; white-space:pre; overflow:auto;
+}
+#highlight { pointer-events:none; color:var(--codeText); }
+#editor {
+  resize:none; outline:none; background:transparent;
+  color:transparent; caret-color:#ffffff;
+  -webkit-text-fill-color:transparent;
+}
+#editor::selection { background:rgba(96,165,250,.35); }
+pre {
+  margin:0; background:var(--code); color:var(--codeText); border-radius:14px;
+  padding:16px; overflow:auto; font-size:14px; line-height:1.55;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+}
+/* Python highlighting */
+.tok-comment { color:#94a3b8; font-style:italic; }
+.tok-string { color:#fbbf24; }
+.tok-keyword { color:#60a5fa; font-weight:700; }
+.tok-builtin { color:#34d399; }
+.tok-number { color:#f472b6; }
+.tok-defname { color:#a78bfa; font-weight:700; }
+.tok-decorator { color:#2dd4bf; }
+.tok-op { color:#cbd5e1; }
+.tok-punct { color:#cbd5e1; }
+.btns { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; }
+button {
+  border:0; border-radius:10px; padding:10px 14px; cursor:pointer;
+  font-weight:700; background:#e5e7eb; color:#111827;
+}
+button.primary { background:var(--accent); color:white; }
+button.good { background:#dcfce7; color:#166534; }
+button.warn { background:#fef3c7; color:#92400e; }
+.result {
+  border-radius:14px; border:1px solid var(--border); padding:14px; background:#fff;
+}
+.check { display:flex; gap:8px; align-items:flex-start; padding:6px 0; border-bottom:1px dashed #e5e7eb; }
+.check:last-child { border-bottom:0; }
+.mark { font-weight:900; width:22px; }
+.ok { color:var(--ok); }
+.bad { color:var(--bad); }
+.small { color:var(--muted); font-size:14px; }
+.answer { display:none; }
+.answer.open { display:block; }
+.score {
+  display:inline-block; padding:4px 9px; border-radius:999px; font-weight:800; background:#eef2ff; color:#1e40af;
+}
+.nav { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+.nav button { padding:8px 10px; font-size:13px; }
+kbd {
+  background:#111827; color:white; border-radius:6px; padding:2px 6px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+}
+</style>
+</head>
+<body>
+<div class="page">
+<section class="hero">
+<h1>Flow Matching / Diffusion 互動式 Coding Drill</h1>
+<p>用法：先不要看答案，直接在右邊打 code。這版有 <b>即時 Python syntax highlighting</b>；按 <b>Check</b> 做靜態檢查，按 <b>Show Answer</b> 才看標準答案。</p>
+<p class="small">這個 HTML 是離線版，不會真的執行 PyTorch；它會檢查核心 pattern、shape、方向、broadcasting。真的要我逐行 debug，貼回 ChatGPT 我可以幫你 review。</p>
+<div class="nav" id="nav"></div>
+</section>
+
+<section class="card">
+<h2 id="taskTitle"></h2>
+<div class="grid">
+  <div>
+    <h3>題目</h3>
+    <div class="prompt" id="prompt"></div>
+    <div class="btns">
+      <button class="primary" onclick="checkCode()">Check</button>
+      <button onclick="resetStarter()">Reset Starter</button>
+      <button class="warn" onclick="toggleAnswer()">Show / Hide Answer</button>
+    </div>
+    <div class="result" id="result">
+      <span class="small">寫完後按 Check。</span>
+    </div>
+  </div>
+  <div>
+    <h3>你的 code</h3>
+    <div class="editor-shell">
+      <div class="editor-title"><span>PYTHON</span><span>Enter = auto indent · Tab = 4 spaces</span></div>
+      <div class="editor-wrap">
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="editor" spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="card answer" id="answerBox">
+<h2>標準答案</h2>
+<pre id="answer"></pre>
+</section>
+
+<section class="card">
+<h2>怎麼用 ChatGPT 練最有效</h2>
+<p>我建議你用三輪：</p>
+<ol>
+  <li><b>遮住答案默寫</b>：先寫 <code>flow_matching_loss_2d</code>，每天 5 次。</li>
+  <li><b>故意變形</b>：把 <code>[B,2]</code> 改成 <code>[B,C,H,W]</code>，只練 <code>t_view</code>。</li>
+  <li><b>口頭講解</b>：寫完後用一句話解釋每一行，尤其是 <code>target_v = x_data - x_noise</code>。</li>
+</ol>
+<p>你可以把自己寫的版本貼給我，叫我用「interviewer mode」挑錯：shape、direction convention、device、sampling direction、MSE target。</p>
+</section>
+
+</div>
+
+<script>
+const TASKS = [{"id": "fm_loss_2d", "title": "Level 1 — 寫出 2D Flow Matching Loss", "prompt": "Implement `flow_matching_loss_2d(model, x_data)`.\n\nConvention:\n- `x_data`: [B, 2]\n- `t = 0`: Gaussian noise\n- `t = 1`: data\n- path: `x_t = (1 - t) * x_noise + t * x_data`\n- target velocity: `x_data - x_noise`\n\nReturn MSE loss.", "starter": "import torch\nimport torch.nn.functional as F\n\ndef flow_matching_loss_2d(model, x_data):\n    # TODO\n    pass\n", "answer": "import torch\nimport torch.nn.functional as F\n\ndef flow_matching_loss_2d(model, x_data):\n    B = x_data.shape[0]\n    device = x_data.device\n\n    x_noise = torch.randn_like(x_data)\n    t = torch.rand(B, device=device)\n\n    t_view = t[:, None]\n\n    x_t = (1.0 - t_view) * x_noise + t_view * x_data\n    target_v = x_data - x_noise\n\n    pred_v = model(x_t, t)\n\n    return F.mse_loss(pred_v, target_v)\n", "checks": [["Uses batch size from x_data.shape[0]", ["x_data.shape[0]", "len(x_data)"]], ["Samples Gaussian noise with same shape", ["torch.randn_like(x_data)", "randn_like(x_data)"]], ["Samples random t on same device", ["torch.rand(B", "torch.rand(x_data.shape[0]"], ["device=device"]], ["Reshapes t for 2D broadcasting", ["t[:, None]", "t.view(B, 1)", "t.reshape(B, 1)", "t.unsqueeze(1)"]], ["Builds x_t with linear interpolation", ["(1.0 - t_view)", "(1 - t_view)", "(1.0-t_view)", "(1-t_view)"], ["* x_noise"], ["t_view * x_data", "t_view*x_data"]], ["Uses correct target velocity direction", ["x_data - x_noise"]], ["Calls model with x_t and t", ["model(x_t, t)", "model(xt, t)"]], ["Returns MSE loss", ["F.mse_loss", ".mean()"]]]}, {"id": "sample_2d", "title": "Level 2 — 寫出 2D Euler Sampler", "prompt": "Implement `sample_flow_2d(model, batch_size, num_steps, device)`.\n\nStart from Gaussian noise `[batch_size, 2]`.\nIntegrate `dx/dt = v_theta(x,t)` from t=0 to t=1 using Euler:\n`x = x + dt * model(x, t)`.", "starter": "import torch\n\n@torch.no_grad()\ndef sample_flow_2d(model, batch_size, num_steps, device):\n    # TODO\n    pass\n", "answer": "import torch\n\n@torch.no_grad()\ndef sample_flow_2d(model, batch_size, num_steps, device):\n    x = torch.randn(batch_size, 2, device=device)\n\n    ts = torch.linspace(0.0, 1.0, num_steps + 1, device=device)\n\n    for i in range(num_steps):\n        t = ts[i].expand(batch_size)\n        dt = ts[i + 1] - ts[i]\n\n        v = model(x, t)\n        x = x + dt * v\n\n    return x\n", "checks": [["Uses @torch.no_grad()", ["@torch.no_grad()"]], ["Starts from Gaussian noise of shape [batch_size, 2]", ["torch.randn(batch_size, 2", "torch.randn((batch_size, 2)"]], ["Creates time grid from 0 to 1", ["torch.linspace(0.0, 1.0", "torch.linspace(0, 1"]], ["Loops over num_steps", ["for i in range(num_steps)"]], ["Creates batch t", ["expand(batch_size)", "torch.full((batch_size", "torch.ones(batch_size"]], ["Computes dt", ["dt ="]], ["Calls velocity model", ["model(x, t)"]], ["Euler update has plus direction", ["x = x + dt * v", "x += dt * v"]], ["Returns x", ["return x"]]]}, {"id": "image_loss", "title": "Level 3 — 把 Flow Matching Loss 改成圖片版", "prompt": "Implement `flow_matching_loss_image(model, x_data)`.\n\n`x_data` shape is `[B, C, H, W]`.\nThe only important difference from 2D:\n`t` must become `[B, 1, 1, 1]` for broadcasting.", "starter": "import torch\nimport torch.nn.functional as F\n\ndef flow_matching_loss_image(model, x_data):\n    # TODO\n    pass\n", "answer": "import torch\nimport torch.nn.functional as F\n\ndef flow_matching_loss_image(model, x_data):\n    B = x_data.shape[0]\n    device = x_data.device\n\n    x_noise = torch.randn_like(x_data)\n    t = torch.rand(B, device=device)\n\n    t_view = t.view(B, 1, 1, 1)\n\n    x_t = (1.0 - t_view) * x_noise + t_view * x_data\n    target_v = x_data - x_noise\n\n    pred_v = model(x_t, t)\n\n    return F.mse_loss(pred_v, target_v)\n", "checks": [["Gets B and device from x_data", ["x_data.shape[0]"], ["x_data.device"]], ["Samples noise with torch.randn_like", ["torch.randn_like(x_data)"]], ["Samples t with shape [B]", ["torch.rand(B"]], ["Reshapes t to [B,1,1,1]", ["t.view(B, 1, 1, 1)", "t.reshape(B, 1, 1, 1)", "t[:, None, None, None]"]], ["Builds x_t from noise and data", ["x_noise"], ["x_data"], ["t_view"]], ["Target velocity is x_data - x_noise", ["x_data - x_noise"]], ["Returns MSE", ["F.mse_loss", ".mean()"]]]}, {"id": "diffusion_q_sample", "title": "Level 4 — 寫出 Diffusion q_sample", "prompt": "Implement `q_sample(x0, t, alpha_bar)`.\n\nFormula:\n`x_t = sqrt(alpha_bar_t) * x0 + sqrt(1 - alpha_bar_t) * eps`\n\nWhere:\n- `x0`: [B, C, H, W]\n- `t`: [B] integer timestep\n- `alpha_bar`: [T]\n- return `(x_t, eps)`.", "starter": "import torch\n\ndef extract(a, t, x_shape):\n    # TODO\n    pass\n\ndef q_sample(x0, t, alpha_bar):\n    # TODO\n    pass\n", "answer": "import torch\n\ndef extract(a, t, x_shape):\n    B = t.shape[0]\n    out = a.gather(0, t)\n    return out.view(B, *([1] * (len(x_shape) - 1)))\n\ndef q_sample(x0, t, alpha_bar):\n    eps = torch.randn_like(x0)\n\n    alpha_bar_t = extract(alpha_bar, t, x0.shape)\n\n    x_t = torch.sqrt(alpha_bar_t) * x0 + torch.sqrt(1.0 - alpha_bar_t) * eps\n\n    return x_t, eps\n", "checks": [["Uses gather/extract by timestep", [".gather(0, t)", "alpha_bar[t]"]], ["Reshapes schedule for broadcasting", ["view(B", "reshape(B"], ["len(x_shape)", "1, 1, 1"]], ["Samples eps with same shape as x0", ["torch.randn_like(x0)"]], ["Uses sqrt(alpha_bar_t) * x0", ["torch.sqrt(alpha_bar_t) * x0", "sqrt(alpha_bar_t) * x0"]], ["Uses sqrt(1-alpha_bar_t) * eps", ["1.0 - alpha_bar_t", "1 - alpha_bar_t"], ["* eps"]], ["Returns x_t and eps", ["return x_t, eps", "return xt, eps"]]]}];
+let current = 0;
+
+const KEYWORDS = new Set([
+  "False","None","True","and","as","assert","async","await","break","class","continue",
+  "def","del","elif","else","except","finally","for","from","global","if","import","in",
+  "is","lambda","nonlocal","not","or","pass","raise","return","try","while","with","yield"
+]);
+const BUILTINS = new Set([
+  "len","range","print","int","float","str","list","dict","set","tuple","zip","enumerate",
+  "torch","F","nn","math","super"
+]);
+
+function escapeHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function highlightPython(code) {
+  code = escapeHtml(code);
+  let out = "";
+  let i = 0;
+  let expectDefName = false;
+
+  while (i < code.length) {
+    const ch = code[i];
+
+    if (ch === "#") {
+      let j = i;
+      while (j < code.length && code[j] !== "\n") j++;
+      out += `<span class="tok-comment">${code.slice(i,j)}</span>`;
+      i = j;
+      continue;
+    }
+
+    if (ch === "'" || ch === '"') {
+      const quote = ch;
+      let j = i + 1;
+      const triple = code.slice(i, i+3) === quote.repeat(3);
+      if (triple) {
+        j = i + 3;
+        while (j < code.length && code.slice(j, j+3) !== quote.repeat(3)) j++;
+        j = Math.min(code.length, j + 3);
+      } else {
+        while (j < code.length) {
+          if (code[j] === "\\") { j += 2; continue; }
+          if (code[j] === quote) { j++; break; }
+          if (code[j] === "\n") break;
+          j++;
+        }
+      }
+      out += `<span class="tok-string">${code.slice(i,j)}</span>`;
+      i = j;
+      continue;
+    }
+
+    if (ch === "@") {
+      let j = i;
+      while (j < code.length && /[A-Za-z0-9_@.]/.test(code[j])) j++;
+      out += `<span class="tok-decorator">${code.slice(i,j)}</span>`;
+      i = j;
+      continue;
+    }
+
+    if (/[0-9]/.test(ch)) {
+      let j = i;
+      while (j < code.length && /[0-9.eE_]/.test(code[j])) j++;
+      out += `<span class="tok-number">${code.slice(i,j)}</span>`;
+      i = j;
+      continue;
+    }
+
+    if (/[A-Za-z_]/.test(ch)) {
+      let j = i;
+      while (j < code.length && /[A-Za-z0-9_]/.test(code[j])) j++;
+      const word = code.slice(i,j);
+      if (expectDefName) {
+        out += `<span class="tok-defname">${word}</span>`;
+        expectDefName = false;
+      } else if (KEYWORDS.has(word)) {
+        out += `<span class="tok-keyword">${word}</span>`;
+        if (word === "def" || word === "class") expectDefName = true;
+      } else if (BUILTINS.has(word)) {
+        out += `<span class="tok-builtin">${word}</span>`;
+      } else {
+        out += word;
+      }
+      i = j;
+      continue;
+    }
+
+    if ("+-=*/%<>!&|^~".includes(ch)) {
+      out += `<span class="tok-op">${ch}</span>`;
+      i++;
+      continue;
+    }
+
+    if ("()[]{} ,.:".includes(ch)) {
+      out += `<span class="tok-punct">${ch}</span>`;
+      i++;
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+
+  if (out.endsWith("\n")) out += " ";
+  return out;
+}
+
+function syncHighlight() {
+  const editor = document.getElementById("editor");
+  const hi = document.getElementById("highlight");
+  hi.innerHTML = highlightPython(editor.value);
+}
+
+function syncScroll() {
+  const editor = document.getElementById("editor");
+  const hi = document.getElementById("highlight");
+  hi.scrollTop = editor.scrollTop;
+  hi.scrollLeft = editor.scrollLeft;
+}
+
+
+function norm(s) {
+  return s.replace(/\s+/g, "");
+}
+
+function containsAny(code, arr) {
+  const raw = code;
+  const compact = norm(code);
+  return arr.some(p => raw.includes(p) || compact.includes(norm(p)));
+}
+
+function loadTask(i) {
+  current = i;
+  const t = TASKS[i];
+  document.getElementById("taskTitle").textContent = t.title;
+  document.getElementById("prompt").textContent = t.prompt;
+  document.getElementById("editor").value = t.starter;
+  document.getElementById("answer").innerHTML = highlightPython(t.answer);
+  document.getElementById("answerBox").classList.remove("open");
+  document.getElementById("result").innerHTML = '<span class="small">寫完後按 Check。</span>';
+  syncHighlight();
+}
+
+function buildNav() {
+  const nav = document.getElementById("nav");
+  TASKS.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.textContent = `Level ${i+1}`;
+    b.onclick = () => loadTask(i);
+    nav.appendChild(b);
+  });
+}
+
+function resetStarter() {
+  document.getElementById("editor").value = TASKS[current].starter;
+  syncHighlight();
+}
+
+function toggleAnswer() {
+  document.getElementById("answerBox").classList.toggle("open");
+}
+
+function checkCode() {
+  const code = document.getElementById("editor").value;
+  const task = TASKS[current];
+  let passed = 0;
+  let rows = "";
+
+  for (const check of task.checks) {
+    const label = check[0];
+    const groups = check.slice(1);
+    const ok = groups.every(group => containsAny(code, group));
+    if (ok) passed++;
+    rows += `<div class="check">
+      <div class="mark ${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"}</div>
+      <div>${label}</div>
+    </div>`;
+  }
+
+  const total = task.checks.length;
+  const pct = Math.round(100 * passed / total);
+  let msg = "";
+  if (pct === 100) msg = "很穩，可以試著關掉 starter 從空白默寫。";
+  else if (pct >= 75) msg = "方向對了，補掉紅色項目。";
+  else if (pct >= 45) msg = "有骨架，但核心 shape / target / sampler 可能還不穩。";
+  else msg = "建議先看標準答案 30 秒，再關掉重寫一次。";
+
+  document.getElementById("result").innerHTML =
+    `<div><span class="score">${passed} / ${total} checks · ${pct}%</span></div>
+     <p><b>${msg}</b></p>` + rows;
+}
+
+const editor = document.getElementById("editor");
+editor.addEventListener("input", syncHighlight);
+editor.addEventListener("scroll", syncScroll);
+editor.addEventListener("keydown", function(e) {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+    this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
+    this.selectionStart = this.selectionEnd = start + 4;
+    syncHighlight();
+    return;
+  }
+
+  if (e.key === "Enter") {
+    e.preventDefault();
+
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+    const before = this.value.substring(0, start);
+    const after = this.value.substring(end);
+
+    const lineStart = before.lastIndexOf("\n") + 1;
+    const currentLine = before.substring(lineStart);
+
+    // Keep the current line's leading spaces.
+    const baseIndent = (currentLine.match(/^\s*/) || [""])[0];
+
+    // Python-style auto indent after a colon:
+    //     if x:
+    //         |
+    const trimmed = currentLine.trimEnd();
+    let extraIndent = "";
+    if (trimmed.endsWith(":")) {
+      extraIndent = "    ";
+    }
+
+    const insert = "\n" + baseIndent + extraIndent;
+
+    this.value = before + insert + after;
+    this.selectionStart = this.selectionEnd = start + insert.length;
+
+    syncHighlight();
+    syncScroll();
+    return;
+  }
+});
+
+buildNav();
+loadTask(0);
+</script>
+</body>
+</html>

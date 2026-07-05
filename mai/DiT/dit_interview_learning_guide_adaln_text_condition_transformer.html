@@ -1,0 +1,1468 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DiT Coding Interview Guide v2</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#ffffff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#7c3aed; --code-bg:#0b1020; --code-head:#111827;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;
+}
+.page { max-width:1120px; margin:0 auto; padding:32px 18px 78px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#f5f3ff,#fff); }
+h1 { font-size:38px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:28px; line-height:1.25; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h3 { font-size:21px; margin:22px 0 8px; }
+p { margin:12px 0; }
+ul,ol { padding-left:24px; }
+li { margin:6px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0;
+}
+.code-wrap {
+  margin:16px 0; background:var(--code-bg); border-radius:14px; overflow:hidden;
+  border:1px solid rgba(148,163,184,.35); box-shadow:0 10px 24px rgba(15,23,42,.16);
+}
+.code-title {
+  height:34px; display:flex; align-items:center; padding:0 14px;
+  font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  letter-spacing:.08em; color:#cbd5e1; background:var(--code-head); border-bottom:1px solid rgba(148,163,184,.25);
+}
+pre { margin:0; padding:16px 18px; overflow-x:auto; -webkit-overflow-scrolling:touch; background:var(--code-bg); }
+pre code {
+  display:block; white-space:pre; tab-size:4;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  font-size:14px; line-height:1.55; color:#e5e7eb; background:transparent;
+}
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:15px; }
+th,td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; }
+th { background:#f1f5f9; text-align:left; }
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; }
+.warn { background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; padding:12px 14px; }
+.svgbox { width:100%; overflow-x:auto; margin:14px 0; border:1px solid var(--border); border-radius:14px; background:#fff; }
+svg { max-width:100%; height:auto; display:block; }
+.footer { color:var(--muted); font-size:13px; margin-top:24px; }
+.pill { display:inline-block; background:#ede9fe; color:#5b21b6; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:800; margin:3px 4px 3px 0; }
+.small { color:var(--muted); font-size:14px; }
+
+/* Pygments high-contrast dark theme */
+.highlight .k, .highlight .kn, .highlight .kd, .highlight .kc { color:#60a5fa; font-weight:700; }
+.highlight .nf, .highlight .fm { color:#a78bfa; font-weight:700; }
+.highlight .nn, .highlight .nc { color:#34d399; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sd { color:#fbbf24; }
+.highlight .c, .highlight .c1, .highlight .cm { color:#94a3b8; font-style:italic; }
+.highlight .mi, .highlight .mf { color:#f472b6; }
+.highlight .o { color:#cbd5e1; }
+.highlight .nb, .highlight .bp { color:#2dd4bf; }
+.highlight .n { color:#e5e7eb; }
+.highlight .p { color:#cbd5e1; }
+.highlight .ow { color:#60a5fa; font-weight:700; }
+.highlight .nd { color:#2dd4bf; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>DiT Coding Interview Guide v2：視覺化 + 高亮 code + Improved Self-Attention</h1>
+<p>這版每個考點都先用圖講清楚，再放可能要 implement 的 reference code。Self-attention 部分已補上 masking、exp-max softmax trick、common masks 和 PyTorch fused attention；positional embedding 部分簡化成 RoPE interview implementation；Text condition 補上 prompt 到 [B,N_text,D] 的 shape flow；AdaLN 補上 LayerNorm 對比表。</p>
+<div>
+<span class="pill">Patchify</span>
+<span class="pill">Self attention</span>
+<span class="pill">RoPE</span>
+<span class="pill">Cross attention</span>
+<span class="pill">Text tokens shape</span>
+<span class="pill">AdaLN vs LN</span>
+<span class="pill">VAE 8x latent</span>
+<span class="pill">MSE loss</span>
+<span class="pill">Progressive training</span>
+</div>
+</section>
+
+<section class="card">
+<h2>0. 面試總圖：DiT 在做什麼？</h2>
+<p><b>DiT = diffusion denoiser whose backbone is a Transformer.</b> 現代 high-res image generation 通常會先用 VAE 把 image 壓到 latent，再讓 DiT 在 latent 上 predict noise。</p>
+
+<div class="svgbox">
+<svg width="1080" height="420" viewBox="0 0 1080 420" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrowv" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+  <rect x="25" y="25" width="1030" height="350" rx="20" fill="#fff" stroke="#e5e7eb"/>
+  <text x="55" y="65" font-size="24" font-weight="700" fill="#111827">VAE 8x: reduce spatial size before DiT</text>
+
+  <rect x="75" y="130" width="170" height="170" rx="16" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="104" y="205" font-size="18" font-weight="700" fill="#991b1b">Image</text>
+  <text x="95" y="235" font-size="14" fill="#334155">512×512</text>
+
+  <line x1="260" y1="215" x2="380" y2="215" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowv)"/>
+  <text x="290" y="190" font-size="15" fill="#581c87">VAE encoder</text>
+  <text x="304" y="244" font-size="13" fill="#64748b">8x downsample</text>
+
+  <rect x="410" y="170" width="95" height="95" rx="14" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="432" y="210" font-size="16" font-weight="700" fill="#1e3a8a">Latent</text>
+  <text x="427" y="235" font-size="13" fill="#334155">64×64</text>
+
+  <line x1="520" y1="215" x2="640" y2="215" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowv)"/>
+  <text x="550" y="190" font-size="15" fill="#581c87">DiT</text>
+  <text x="538" y="244" font-size="13" fill="#64748b">diffusion in latent</text>
+
+  <rect x="670" y="170" width="95" height="95" rx="14" fill="#ecfdf5" stroke="#bbf7d0"/>
+  <text x="696" y="210" font-size="16" font-weight="700" fill="#166534">Latent</text>
+  <text x="688" y="235" font-size="13" fill="#334155">denoised</text>
+
+  <line x1="780" y1="215" x2="900" y2="215" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowv)"/>
+  <text x="804" y="190" font-size="15" fill="#581c87">VAE decoder</text>
+
+  <rect x="920" y="130" width="125" height="170" rx="16" fill="#fef3c7" stroke="#fde68a"/>
+  <text x="955" y="205" font-size="18" font-weight="700" fill="#92400e">Image</text>
+  <text x="950" y="235" font-size="14" fill="#334155">512×512</text>
+
+  <text x="75" y="340" font-size="14" fill="#64748b">Why: attention cost scales roughly as token_count². Compressing spatial size makes high-res generation feasible.</text>
+</svg>
+</div>
+
+<div class="math">image [B,3,512,512] → VAE latent [B,4,64,64] → DiT predicts noise in latent space</div>
+</section>
+
+<section class="card">
+<h2>1. Patchify：image / latent 怎麼變成 tokens？</h2>
+<p>Transformer 吃的是 sequence，所以要把 2D feature map 切成 patch tokens。面試最可能要你寫這段。</p>
+
+<div class="svgbox">
+<svg width="1080" height="430" viewBox="0 0 1080 430" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrowp" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+  <rect x="25" y="25" width="1030" height="360" rx="20" fill="#faf5ff" stroke="#ddd6fe"/>
+  <text x="55" y="65" font-size="24" font-weight="700" fill="#581c87">Patchify: image/latent map → sequence of tokens</text>
+
+  <g transform="translate(75,110)">
+    <text x="0" y="-18" font-size="16" font-weight="700" fill="#111827">Input latent [B,C,H,W]</text>
+    <rect x="0" y="0" width="192" height="192" fill="#fff" stroke="#64748b"/>
+    <g stroke="#cbd5e1">
+      <line x1="48" y1="0" x2="48" y2="192"/><line x1="96" y1="0" x2="96" y2="192"/><line x1="144" y1="0" x2="144" y2="192"/>
+      <line x1="0" y1="48" x2="192" y2="48"/><line x1="0" y1="96" x2="192" y2="96"/><line x1="0" y1="144" x2="192" y2="144"/>
+    </g>
+    <rect x="0" y="0" width="96" height="96" fill="#c4b5fd" opacity=".45" stroke="#7c3aed" stroke-width="3"/>
+    <rect x="96" y="0" width="96" height="96" fill="#93c5fd" opacity=".45" stroke="#2563eb" stroke-width="3"/>
+    <rect x="0" y="96" width="96" height="96" fill="#86efac" opacity=".45" stroke="#16a34a" stroke-width="3"/>
+    <rect x="96" y="96" width="96" height="96" fill="#fde68a" opacity=".45" stroke="#d97706" stroke-width="3"/>
+    <text x="20" y="226" font-size="14" fill="#475569">Example: P=2 cells → 4 patches here</text>
+  </g>
+
+  <line x1="305" y1="205" x2="390" y2="205" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowp)"/>
+  <text x="320" y="180" font-size="15" fill="#581c87">Conv2d</text>
+  <text x="307" y="232" font-size="13" fill="#64748b">kernel=P, stride=P</text>
+
+  <g transform="translate(420,130)">
+    <text x="0" y="-18" font-size="16" font-weight="700" fill="#111827">Patch vectors</text>
+    <rect x="0" y="0" width="90" height="48" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+    <rect x="0" y="58" width="90" height="48" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="0" y="116" width="90" height="48" rx="8" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="0" y="174" width="90" height="48" rx="8" fill="#fef3c7" stroke="#d97706"/>
+    <text x="26" y="30" font-size="13" fill="#111827">patch 1</text>
+    <text x="26" y="88" font-size="13" fill="#111827">patch 2</text>
+    <text x="26" y="146" font-size="13" fill="#111827">patch 3</text>
+    <text x="26" y="204" font-size="13" fill="#111827">patch 4</text>
+  </g>
+
+  <line x1="535" y1="205" x2="625" y2="205" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowp)"/>
+  <text x="552" y="180" font-size="15" fill="#581c87">flatten</text>
+  <text x="545" y="232" font-size="13" fill="#64748b">spatial grid → N</text>
+
+  <g transform="translate(655,155)">
+    <text x="0" y="-18" font-size="16" font-weight="700" fill="#111827">Token sequence [B,N,D]</text>
+    <rect x="0" y="0" width="80" height="70" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
+    <rect x="90" y="0" width="80" height="70" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="180" y="0" width="80" height="70" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="270" y="0" width="80" height="70" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <text x="25" y="42" font-size="16">tok1</text>
+    <text x="115" y="42" font-size="16">tok2</text>
+    <text x="205" y="42" font-size="16">tok3</text>
+    <text x="295" y="42" font-size="16">tok4</text>
+    <text x="0" y="112" font-size="14" fill="#475569">Real case: latent 64×64, patch=2 → 32×32 = 1024 tokens</text>
+  </g>
+</svg>
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">PATCH EMBED — HIGHLY LIKELY</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PatchEmbed</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert image or VAE latent map into patch tokens.</span>
+
+<span class="sd">    Input:</span>
+<span class="sd">        x: [B, C, H, W]</span>
+
+<span class="sd">    Output:</span>
+<span class="sd">        tokens: [B, N, D]</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        latent: [B, 4, 64, 64]</span>
+<span class="sd">        patch_size = 2</span>
+
+<span class="sd">        after Conv2d:</span>
+<span class="sd">            [B, D, 32, 32]</span>
+
+<span class="sd">        flatten:</span>
+<span class="sd">            [B, 1024, D]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img_size</span><span class="p">,</span> <span class="n">patch_size</span><span class="p">,</span> <span class="n">in_channels</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="k">assert</span> <span class="n">img_size</span> <span class="o">%</span> <span class="n">patch_size</span> <span class="o">==</span> <span class="mi">0</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">img_size</span> <span class="o">=</span> <span class="n">img_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">patch_size</span> <span class="o">=</span> <span class="n">patch_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grid_size</span> <span class="o">=</span> <span class="n">img_size</span> <span class="o">//</span> <span class="n">patch_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_patches</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">grid_size</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">grid_size</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span>
+            <span class="n">in_channels</span><span class="p">,</span>
+            <span class="n">hidden_dim</span><span class="p">,</span>
+            <span class="n">kernel_size</span><span class="o">=</span><span class="n">patch_size</span><span class="p">,</span>
+            <span class="n">stride</span><span class="o">=</span><span class="n">patch_size</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>              <span class="c1"># [B, D, H/P, W/P]</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">flatten</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>              <span class="c1"># [B, D, N]</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>         <span class="c1"># [B, N, D]</span>
+        <span class="k">return</span> <span class="n">x</span>
+</code></pre>
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">UNPATCHIFY — HIGHLY LIKELY</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">unpatchify</span><span class="p">(</span><span class="n">patches</span><span class="p">,</span> <span class="n">img_size</span><span class="p">,</span> <span class="n">patch_size</span><span class="p">,</span> <span class="n">out_channels</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert predicted patch pixels back to image/latent layout.</span>
+
+<span class="sd">    Input:</span>
+<span class="sd">        patches: [B, N, P*P*C]</span>
+
+<span class="sd">    Output:</span>
+<span class="sd">        x: [B, C, H, W]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">patch_dim</span> <span class="o">=</span> <span class="n">patches</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">P</span> <span class="o">=</span> <span class="n">patch_size</span>
+    <span class="n">C</span> <span class="o">=</span> <span class="n">out_channels</span>
+    <span class="n">H</span> <span class="o">=</span> <span class="n">W</span> <span class="o">=</span> <span class="n">img_size</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">w</span> <span class="o">=</span> <span class="n">H</span> <span class="o">//</span> <span class="n">P</span>
+
+    <span class="k">assert</span> <span class="n">N</span> <span class="o">==</span> <span class="n">h</span> <span class="o">*</span> <span class="n">w</span>
+    <span class="k">assert</span> <span class="n">patch_dim</span> <span class="o">==</span> <span class="n">P</span> <span class="o">*</span> <span class="n">P</span> <span class="o">*</span> <span class="n">C</span>
+
+    <span class="n">patches</span> <span class="o">=</span> <span class="n">patches</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">C</span><span class="p">)</span>
+    <span class="n">patches</span> <span class="o">=</span> <span class="n">patches</span><span class="o">.</span><span class="n">permute</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">patches</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">C</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">x</span>
+</code></pre>
+</div>
+
+</section>
+
+
+<section class="card">
+<h2>2. Self-attention：image tokens 彼此看 + masking + softmax trick</h2>
+<p>Patch tokens 進 Transformer 後，self-attention 讓每個 image token 可以看所有 image tokens。對 ViT / DiT image patches 來說，通常不需要 mask，因為所有 patch 都可以互相 attend；但面試常會追問 masking、causal mask、padding mask，以及 softmax 的數值穩定性。</p>
+
+<div class="svgbox">
+<svg width="1080" height="460" viewBox="0 0 1080 460" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="arrowSA2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/></marker></defs>
+  <rect x="25" y="25" width="1030" height="390" rx="20" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="55" y="65" font-size="24" font-weight="700" fill="#1e3a8a">Self-attention with optional mask</text>
+  <text x="55" y="94" font-size="14" fill="#475569">scores = QKᵀ / sqrt(d), then mask before softmax.</text>
+
+  <g transform="translate(70,155)">
+    <text x="0" y="-20" font-size="16" font-weight="700" fill="#111827">Tokens [B,N,D]</text>
+    <rect x="0" y="0" width="70" height="64" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="85" y="0" width="70" height="64" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="170" y="0" width="70" height="64" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="255" y="0" width="70" height="64" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="23" y="39" font-size="16">t1</text><text x="108" y="39" font-size="16">t2</text><text x="193" y="39" font-size="16">t3</text><text x="278" y="39" font-size="16">t4</text>
+  </g>
+
+  <line x1="420" y1="187" x2="505" y2="187" stroke="#2563eb" stroke-width="4" marker-end="url(#arrowSA2)"/>
+  <text x="430" y="162" font-size="15" fill="#1e40af">Q,K,V</text>
+
+  <g transform="translate(530,115)">
+    <text x="0" y="-15" font-size="16" font-weight="700" fill="#111827">Attention scores [N,N]</text>
+    <rect x="0" y="0" width="180" height="180" fill="#fff" stroke="#94a3b8"/>
+    <g stroke="#e5e7eb"><line x1="45" y1="0" x2="45" y2="180"/><line x1="90" y1="0" x2="90" y2="180"/><line x1="135" y1="0" x2="135" y2="180"/><line x1="0" y1="45" x2="180" y2="45"/><line x1="0" y1="90" x2="180" y2="90"/><line x1="0" y1="135" x2="180" y2="135"/></g>
+    <text x="21" y="28" font-size="13" fill="#111827">s</text><text x="66" y="28" font-size="13" fill="#111827">s</text><text x="111" y="28" font-size="13" fill="#111827">s</text><text x="156" y="28" font-size="13" fill="#111827">s</text>
+  </g>
+
+  <line x1="720" y1="205" x2="785" y2="205" stroke="#2563eb" stroke-width="4" marker-end="url(#arrowSA2)"/>
+  <text x="724" y="180" font-size="15" fill="#1e40af">mask</text>
+  <text x="720" y="228" font-size="13" fill="#64748b">-inf before softmax</text>
+
+  <g transform="translate(810,115)">
+    <text x="0" y="-15" font-size="16" font-weight="700" fill="#111827">Masked + softmax</text>
+    <rect x="0" y="0" width="180" height="180" fill="#fff" stroke="#94a3b8"/>
+    <g stroke="#e5e7eb"><line x1="45" y1="0" x2="45" y2="180"/><line x1="90" y1="0" x2="90" y2="180"/><line x1="135" y1="0" x2="135" y2="180"/><line x1="0" y1="45" x2="180" y2="45"/><line x1="0" y1="90" x2="180" y2="90"/><line x1="0" y1="135" x2="180" y2="135"/></g>
+    <circle cx="23" cy="23" r="17" fill="#2563eb" opacity=".8"/><circle cx="68" cy="23" r="11" fill="#2563eb" opacity=".55"/><circle cx="113" cy="23" r="14" fill="#2563eb" opacity=".65"/><circle cx="158" cy="23" r="6" fill="#2563eb" opacity=".35"/>
+    <rect x="91" y="46" width="88" height="133" fill="#fecaca" opacity=".5"/><text x="104" y="118" font-size="13" fill="#991b1b">masked</text>
+  </g>
+
+  <rect x="70" y="330" width="900" height="56" rx="14" fill="#ffffff" stroke="#bfdbfe"/>
+  <text x="92" y="354" font-size="14" fill="#111827">Masking rule: keep positions get 0; masked positions get -inf before softmax. Since exp(-inf)=0, masked positions receive zero probability.</text>
+  <text x="92" y="376" font-size="14" fill="#111827">Softmax stability: subtract per-row max before exp. PyTorch softmax already does this internally.</text>
+</svg>
+</div>
+
+<div class="good">
+<b>面試關鍵：</b><br>
+Attention score 先算 <code>QKᵀ / sqrt(d)</code>。如果有 mask，要在 softmax 前把 masked positions 設成 <code>-inf</code>。softmax 裡的 exp-max trick 是為了避免 <code>exp(large_number)</code> overflow；PyTorch 的 <code>.softmax()</code> 已經內建這個穩定化。
+</div>
+
+<h3>2.1 Improved implementation：optional mask + built-in stable softmax</h3>
+
+<div class="code-wrap">
+  <div class="code-title">SELF ATTENTION WITH MASKING</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn.functional</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">F</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SelfAttention</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Multi-head self-attention with optional mask.</span>
+
+<span class="sd">    x:</span>
+<span class="sd">        [B, N, D]</span>
+
+<span class="sd">    mask:</span>
+<span class="sd">        [N, N] or [B, N, N] or [B, 1, N, N]</span>
+
+<span class="sd">        bool tensor:</span>
+<span class="sd">            True  = keep / attend</span>
+<span class="sd">            False = mask out</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">,</span> <span class="n">attn_drop</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">proj_drop</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">assert</span> <span class="n">dim</span> <span class="o">%</span> <span class="n">num_heads</span> <span class="o">==</span> <span class="mi">0</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">dim</span> <span class="o">=</span> <span class="n">dim</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span> <span class="o">=</span> <span class="n">num_heads</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span> <span class="o">=</span> <span class="n">dim</span> <span class="o">//</span> <span class="n">num_heads</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span> <span class="o">**</span> <span class="o">-</span><span class="mf">0.5</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">qkv</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">attn_drop</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="n">attn_drop</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj_drop</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="n">proj_drop</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+
+        <span class="n">qkv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">qkv</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span><span class="p">)</span>
+        <span class="n">qkv</span> <span class="o">=</span> <span class="n">qkv</span><span class="o">.</span><span class="n">permute</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+        <span class="c1"># q/k/v: [B, heads, N, head_dim]</span>
+
+        <span class="n">attn</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">@</span> <span class="n">k</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span>
+        <span class="c1"># attn: [B, heads, N, N]</span>
+
+        <span class="c1"># ---------- masking ----------</span>
+        <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># Broadcast mask to [B, heads, N, N].</span>
+            <span class="c1"># mask convention:</span>
+            <span class="c1">#     True  = keep / attend</span>
+            <span class="c1">#     False = mask out</span>
+            <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">dim</span><span class="p">()</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">mask</span> <span class="o">=</span> <span class="n">mask</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>      <span class="c1"># [N,N] -&gt; [1,1,N,N]</span>
+            <span class="k">elif</span> <span class="n">mask</span><span class="o">.</span><span class="n">dim</span><span class="p">()</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+                <span class="n">mask</span> <span class="o">=</span> <span class="n">mask</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>         <span class="c1"># [B,N,N] -&gt; [B,1,N,N]</span>
+
+            <span class="n">attn</span> <span class="o">=</span> <span class="n">attn</span><span class="o">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="o">~</span><span class="n">mask</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;-inf&quot;</span><span class="p">))</span>
+
+        <span class="c1"># ---------- softmax ----------</span>
+        <span class="c1"># PyTorch softmax already uses the exp-max trick internally.</span>
+        <span class="n">attn</span> <span class="o">=</span> <span class="n">attn</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">attn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">attn_drop</span><span class="p">(</span><span class="n">attn</span><span class="p">)</span>
+
+        <span class="n">out</span> <span class="o">=</span> <span class="n">attn</span> <span class="o">@</span> <span class="n">v</span>                              <span class="c1"># [B, heads, N, head_dim]</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">D</span><span class="p">)</span>  <span class="c1"># [B, N, D]</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">proj_drop</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">out</span>
+</code></pre>
+</div>
+
+
+<h3>2.2 Manual exp-max softmax：理解用</h3>
+<p>一般不用手寫，因為 PyTorch 的 <code>.softmax()</code> 已經包含 exp-max trick。這段只是幫你理解面試追問。</p>
+<div class="math">softmax(x_i) = exp(x_i - max(x)) / sum_j exp(x_j - max(x))</div>
+
+<div class="code-wrap">
+  <div class="code-title">MANUAL STABLE SOFTMAX — FOR LEARNING</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">stable_softmax</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Manual softmax with exp-max trick.</span>
+
+<span class="sd">    scores:</span>
+<span class="sd">        [..., N]</span>
+
+<span class="sd">    This is for learning.</span>
+<span class="sd">    In real PyTorch code, use scores.softmax(dim=-1).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">scores</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="n">dim</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">values</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">scores</span> <span class="o">-</span> <span class="n">m</span>
+
+    <span class="n">exp_scores</span> <span class="o">=</span> <span class="n">scores</span><span class="o">.</span><span class="n">exp</span><span class="p">()</span>
+    <span class="n">probs</span> <span class="o">=</span> <span class="n">exp_scores</span> <span class="o">/</span> <span class="n">exp_scores</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="n">dim</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">probs</span>
+</code></pre>
+</div>
+
+
+<div class="note"><b>Gotcha：</b> 如果某一整 row 全部被 mask 成 <code>-inf</code>，手寫 softmax 會遇到 <code>-inf - (-inf) = NaN</code>。實務上要保證每個 query 至少能 attend 到一個 key，或額外處理 all-masked rows。</div>
+
+<h3>2.3 Common masks</h3>
+<table><thead><tr><th>Mask type</th><th>用途</th><th>DiT / ViT 是否常用</th></tr></thead><tbody>
+<tr><td>Causal mask</td><td>token 只能看自己和過去 token，GPT / decoder-style</td><td>Image DiT 通常不用</td></tr>
+<tr><td>Padding mask</td><td>variable-length sequence padding token 不該被 attend</td><td>純 image patch 通常不用；text/cross attention 可能用</td></tr>
+<tr><td>Custom mask</td><td>local window / block mask / sparse attention</td><td>可能是 follow-up</td></tr>
+</tbody></table>
+
+<div class="code-wrap">
+  <div class="code-title">BUILDING COMMON MASKS</div>
+  <pre><code class="highlight"><span class="c1"># True = keep / attend</span>
+<span class="c1"># False = mask out</span>
+
+<span class="c1"># 1. Causal mask.</span>
+<span class="c1"># Token i can only attend to tokens &lt;= i.</span>
+<span class="n">causal</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tril</span><span class="p">(</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bool</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">self_attn</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="n">causal</span><span class="p">)</span>
+
+
+<span class="c1"># 2. Padding mask.</span>
+<span class="c1"># key_padding_mask: [B, N]</span>
+<span class="c1"># True = real token</span>
+<span class="c1"># False = padding token</span>
+<span class="n">key_mask</span> <span class="o">=</span> <span class="n">key_padding_mask</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">N</span><span class="p">)</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">self_attn</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="n">key_mask</span><span class="p">)</span>
+
+
+<span class="c1"># 3. Combined causal + padding mask.</span>
+<span class="n">causal</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tril</span><span class="p">(</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bool</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="n">key_mask</span> <span class="o">=</span> <span class="n">key_padding_mask</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">N</span><span class="p">)</span>
+<span class="n">combined</span> <span class="o">=</span> <span class="n">causal</span><span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">&amp;</span> <span class="n">key_mask</span>     <span class="c1"># [B, N, N]</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">self_attn</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="n">combined</span><span class="p">)</span>
+</code></pre>
+</div>
+
+
+<h3>2.4 Production version：scaled_dot_product_attention</h3>
+<p>PyTorch 2.0+ 的 <code>F.scaled_dot_product_attention</code> 會把 scaling、masking、dropout、fused kernels 包起來；可用時通常比手寫 attention 更快、更省 memory。</p>
+
+<div class="code-wrap">
+  <div class="code-title">PRODUCTION TIP — F.scaled_dot_product_attention</div>
+  <pre><code class="highlight"><span class="k">class</span><span class="w"> </span><span class="nc">SelfAttentionSDPA</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Production-friendly version using PyTorch fused attention.</span>
+
+<span class="sd">    PyTorch &gt;= 2.0:</span>
+<span class="sd">        F.scaled_dot_product_attention</span>
+
+<span class="sd">    It handles:</span>
+<span class="sd">        scaling, masking, dropout,</span>
+<span class="sd">        fused kernels / FlashAttention when available.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">,</span> <span class="n">attn_drop</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">proj_drop</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">assert</span> <span class="n">dim</span> <span class="o">%</span> <span class="n">num_heads</span> <span class="o">==</span> <span class="mi">0</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">dim</span> <span class="o">=</span> <span class="n">dim</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span> <span class="o">=</span> <span class="n">num_heads</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span> <span class="o">=</span> <span class="n">dim</span> <span class="o">//</span> <span class="n">num_heads</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">qkv</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">attn_drop</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="n">attn_drop</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj_drop</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="n">proj_drop</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">is_causal</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+
+        <span class="n">qkv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">qkv</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span><span class="p">)</span>
+        <span class="n">qkv</span> <span class="o">=</span> <span class="n">qkv</span><span class="o">.</span><span class="n">permute</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+        <span class="c1"># q/k/v: [B, heads, N, head_dim]</span>
+
+        <span class="c1"># For bool attn_mask in SDPA:</span>
+        <span class="c1">#     True  = keep / attend</span>
+        <span class="c1">#     False = mask out</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">scaled_dot_product_attention</span><span class="p">(</span>
+            <span class="n">q</span><span class="p">,</span>
+            <span class="n">k</span><span class="p">,</span>
+            <span class="n">v</span><span class="p">,</span>
+            <span class="n">attn_mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span>
+            <span class="n">dropout_p</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">attn_drop</span><span class="o">.</span><span class="n">p</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">training</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
+            <span class="n">is_causal</span><span class="o">=</span><span class="n">is_causal</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">D</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">proj_drop</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span>
+</code></pre>
+</div>
+
+
+<div class="note"><b>Self-attention 小結：</b><br>Image patch self-attention 通常是 full attention，不需要 mask；但 implementation 最好支援 mask。Mask 一定是 softmax 前作用在 scores 上。Softmax 的 exp-max trick 是數值穩定技巧，不改變數學結果。</div>
+</section>
+
+
+
+<section class="card">
+<h2>3. RoPE implementation：interview simple version</h2>
+<p>這版 positional embedding 只保留 <b>RoPE</b>，用最容易現場寫出來的 PyTorch 版本。重點記法：RoPE 不是把 position embedding 加到 token 上，而是把 <code>q</code> 和 <code>k</code> 的相鄰維度 pair 起來做 2D rotation。</p>
+
+<div class="svgbox">
+<svg width="1080" height="360" viewBox="0 0 1080 360" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="arrowropeSimple" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/></marker></defs>
+  <rect x="25" y="25" width="1030" height="280" rx="20" fill="#fff" stroke="#e5e7eb"/>
+  <text x="55" y="65" font-size="24" font-weight="700" fill="#111827">RoPE: rotate adjacent dimension pairs by position-dependent angles</text>
+  <g transform="translate(70,125)">
+    <text x="0" y="-18" font-size="16" font-weight="700" fill="#111827">Input x</text>
+    <rect x="0" y="0" width="260" height="84" rx="14" fill="#eff6ff" stroke="#2563eb"/>
+    <text x="28" y="34" font-size="15" fill="#1e3a8a">[x0, x1] [x2, x3] ...</text>
+    <text x="65" y="62" font-size="14" fill="#475569">shape: [seq_len, dim]</text>
+  </g>
+  <line x1="360" y1="167" x2="460" y2="167" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowropeSimple)"/>
+  <text x="365" y="144" font-size="14" fill="#581c87">position × frequency</text>
+  <g transform="translate(490,112)">
+    <text x="0" y="-5" font-size="16" font-weight="700" fill="#111827">Rotate each pair</text>
+    <rect x="0" y="20" width="260" height="112" rx="14" fill="#f5f3ff" stroke="#7c3aed"/>
+    <text x="28" y="55" font-size="15" fill="#5b21b6">out1 = x1*cos - x2*sin</text>
+    <text x="28" y="84" font-size="15" fill="#5b21b6">out2 = x1*sin + x2*cos</text>
+    <text x="28" y="113" font-size="14" fill="#475569">same shape, position-aware</text>
+  </g>
+  <line x1="780" y1="167" x2="870" y2="167" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowropeSimple)"/>
+  <g transform="translate(900,125)">
+    <text x="0" y="-18" font-size="16" font-weight="700" fill="#111827">Use in attention</text>
+    <rect x="0" y="0" width="120" height="84" rx="14" fill="#ecfdf5" stroke="#16a34a"/>
+    <text x="20" y="35" font-size="15" fill="#166534">apply to</text>
+    <text x="31" y="62" font-size="17" font-weight="700" fill="#166534">q, k</text>
+  </g>
+  <text x="55" y="270" font-size="14" fill="#64748b">Interview answer: pair dims, compute theta = position * frequency, rotate each pair, apply to q/k before QKᵀ.</text>
+</svg>
+</div>
+
+<div class="good"><b>最短面試說法：</b><br>RoPE pairs adjacent dimensions like <code>(x0,x1)</code>, <code>(x2,x3)</code>. For each position, it computes an angle and rotates each pair. In attention, we apply this rotation to <code>q</code> and <code>k</code>, so their dot product becomes position-aware.</div>
+
+<h3>3.1 Minimal Torch RoPE</h3>
+
+<div class="code-wrap">
+  <div class="code-title">SIMPLE ROPE — TORCH</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_rope</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">positions</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">base</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10000.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Simple RoPE for interview practice.</span>
+
+<span class="sd">    x:</span>
+<span class="sd">        [seq_len, dim]</span>
+<span class="sd">        dim must be even</span>
+
+<span class="sd">    positions:</span>
+<span class="sd">        [seq_len]</span>
+<span class="sd">        example: torch.arange(seq_len)</span>
+
+<span class="sd">    returns:</span>
+<span class="sd">        [seq_len, dim]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">seq_len</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">assert</span> <span class="n">dim</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span>
+
+    <span class="n">half</span> <span class="o">=</span> <span class="n">dim</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">device</span>
+    <span class="n">dtype</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">dtype</span>
+
+    <span class="c1"># 1. Frequency for each pair of dimensions.</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">half</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">freqs</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">base</span> <span class="o">**</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">i</span> <span class="o">/</span> <span class="n">dim</span><span class="p">))</span>
+    <span class="c1"># freqs: [dim/2]</span>
+
+    <span class="c1"># 2. Rotation angle = position * frequency.</span>
+    <span class="n">positions</span> <span class="o">=</span> <span class="n">positions</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">angles</span> <span class="o">=</span> <span class="n">positions</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">freqs</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+    <span class="c1"># angles: [seq_len, dim/2]</span>
+
+    <span class="c1"># 3. Pair adjacent dimensions.</span>
+    <span class="n">x_pairs</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">seq_len</span><span class="p">,</span> <span class="n">half</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">x1</span> <span class="o">=</span> <span class="n">x_pairs</span><span class="p">[:,</span> <span class="p">:,</span> <span class="mi">0</span><span class="p">]</span>
+    <span class="n">x2</span> <span class="o">=</span> <span class="n">x_pairs</span><span class="p">[:,</span> <span class="p">:,</span> <span class="mi">1</span><span class="p">]</span>
+
+    <span class="n">cos</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">angles</span><span class="p">)</span>
+    <span class="n">sin</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">angles</span><span class="p">)</span>
+
+    <span class="c1"># 4. 2D rotation.</span>
+    <span class="n">out1</span> <span class="o">=</span> <span class="n">x1</span> <span class="o">*</span> <span class="n">cos</span> <span class="o">-</span> <span class="n">x2</span> <span class="o">*</span> <span class="n">sin</span>
+    <span class="n">out2</span> <span class="o">=</span> <span class="n">x1</span> <span class="o">*</span> <span class="n">sin</span> <span class="o">+</span> <span class="n">x2</span> <span class="o">*</span> <span class="n">cos</span>
+
+    <span class="c1"># 5. Put pairs back.</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">out1</span><span class="p">,</span> <span class="n">out2</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">seq_len</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+</code></pre>
+</div>
+
+
+<h3>3.2 Batched version</h3>
+<p>如果 attention 裡面已經是 batch 形式，這版更常用。</p>
+
+<div class="code-wrap">
+  <div class="code-title">BATCHED ROPE — TORCH</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">apply_rope_batched</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">positions</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="n">base</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10000.0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Batched RoPE.</span>
+
+<span class="sd">    x:</span>
+<span class="sd">        [B, seq_len, dim]</span>
+
+<span class="sd">    positions:</span>
+<span class="sd">        [seq_len]</span>
+
+<span class="sd">    returns:</span>
+<span class="sd">        [B, seq_len, dim]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">B</span><span class="p">,</span> <span class="n">seq_len</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">assert</span> <span class="n">dim</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span>
+
+    <span class="n">half</span> <span class="o">=</span> <span class="n">dim</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">device</span>
+    <span class="n">dtype</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">dtype</span>
+
+    <span class="n">i</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">half</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">freqs</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">base</span> <span class="o">**</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">i</span> <span class="o">/</span> <span class="n">dim</span><span class="p">))</span>
+
+    <span class="n">positions</span> <span class="o">=</span> <span class="n">positions</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">angles</span> <span class="o">=</span> <span class="n">positions</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">freqs</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+    <span class="c1"># [seq_len, half]</span>
+
+    <span class="n">cos</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">angles</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
+    <span class="n">sin</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">angles</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
+    <span class="c1"># [1, seq_len, half], broadcast over batch</span>
+
+    <span class="n">x_pairs</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">seq_len</span><span class="p">,</span> <span class="n">half</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">x1</span> <span class="o">=</span> <span class="n">x_pairs</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:,</span> <span class="mi">0</span><span class="p">]</span>
+    <span class="n">x2</span> <span class="o">=</span> <span class="n">x_pairs</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">:,</span> <span class="mi">1</span><span class="p">]</span>
+
+    <span class="n">out1</span> <span class="o">=</span> <span class="n">x1</span> <span class="o">*</span> <span class="n">cos</span> <span class="o">-</span> <span class="n">x2</span> <span class="o">*</span> <span class="n">sin</span>
+    <span class="n">out2</span> <span class="o">=</span> <span class="n">x1</span> <span class="o">*</span> <span class="n">sin</span> <span class="o">+</span> <span class="n">x2</span> <span class="o">*</span> <span class="n">cos</span>
+
+    <span class="n">out</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">out1</span><span class="p">,</span> <span class="n">out2</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">seq_len</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+</code></pre>
+</div>
+
+
+<h3>3.3 Where to apply RoPE in attention</h3>
+<p>RoPE 通常 apply 在 <code>q</code> 和 <code>k</code>，不要 apply 在 <code>v</code>。</p>
+
+<div class="code-wrap">
+  <div class="code-title">APPLY ROPE TO Q/K</div>
+  <pre><code class="highlight"><span class="c1"># In attention, RoPE is applied to q and k, not v.</span>
+
+<span class="n">B</span><span class="p">,</span> <span class="n">heads</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">head_dim</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">shape</span>
+<span class="n">positions</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">q</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+
+<span class="n">q</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span> <span class="o">*</span> <span class="n">heads</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">head_dim</span><span class="p">)</span>
+<span class="n">k</span> <span class="o">=</span> <span class="n">k</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span> <span class="o">*</span> <span class="n">heads</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">head_dim</span><span class="p">)</span>
+
+<span class="n">q</span> <span class="o">=</span> <span class="n">apply_rope_batched</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">positions</span><span class="p">)</span>
+<span class="n">k</span> <span class="o">=</span> <span class="n">apply_rope_batched</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">positions</span><span class="p">)</span>
+
+<span class="n">q</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">heads</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">head_dim</span><span class="p">)</span>
+<span class="n">k</span> <span class="o">=</span> <span class="n">k</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">heads</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">head_dim</span><span class="p">)</span>
+
+<span class="n">attn</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">@</span> <span class="n">k</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span><span class="n">head_dim</span> <span class="o">**</span> <span class="o">-</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="n">attn</span> <span class="o">=</span> <span class="n">attn</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">attn</span> <span class="o">@</span> <span class="n">v</span>
+</code></pre>
+</div>
+
+
+<h3>3.4 Quick shape test</h3>
+
+<div class="code-wrap">
+  <div class="code-title">SHAPE TEST</div>
+  <pre><code class="highlight"><span class="n">seq_len</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="n">dim</span> <span class="o">=</span> <span class="mi">8</span>
+
+<span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="n">seq_len</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+<span class="n">positions</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">seq_len</span><span class="p">)</span>
+
+<span class="n">y</span> <span class="o">=</span> <span class="n">apply_rope</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">positions</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="c1"># torch.Size([4, 8])</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="c1"># torch.Size([4, 8])</span>
+</code></pre>
+</div>
+
+
+<div class="note"><b>記住這個就夠：</b><br>Absolute positional embedding 是 <code>x = x + pos</code>；RoPE 是 <code>q,k = rotate(q,k, position)</code>。面試 coding 時先寫 <code>[seq_len, dim]</code> 版本，追問 batch 再寫 batched 版本。</div>
+</section>
+
+
+<section class="card">
+<h2>4. Timestep conditioning：DiT 怎麼知道現在 noise level？</h2>
+<p>Diffusion training 裡是 <code>model(z_t, t)</code>。所以 DiT architecture 必須真的把 <code>t</code> 用進去：簡化版可以加到 tokens，正式 DiT 常用 AdaLN shift / scale / gate。</p>
+<div class="math">t [B] → timestep embedding c [B,D] → condition DiT blocks</div>
+
+<div class="code-wrap">
+  <div class="code-title">TIMESTEP EMBEDDING</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">timestep_embedding</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">dim</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    t:   [B]</span>
+<span class="sd">    out: [B, dim]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">half</span> <span class="o">=</span> <span class="n">dim</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">device</span>
+
+    <span class="n">freqs</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span>
+        <span class="o">-</span><span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="mi">10000</span><span class="p">)</span> <span class="o">*</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">half</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span> <span class="o">/</span> <span class="n">half</span>
+    <span class="p">)</span>
+
+    <span class="n">args</span> <span class="o">=</span> <span class="n">t</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span><span class="o">.</span><span class="n">float</span><span class="p">()</span> <span class="o">*</span> <span class="n">freqs</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+    <span class="n">emb</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">torch</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">args</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">args</span><span class="p">)],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">dim</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">emb</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">emb</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">emb</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">])],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">emb</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TimestepEmbedder</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert scalar diffusion timestep into conditioning vector.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hidden_dim</span> <span class="o">=</span> <span class="n">hidden_dim</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden_dim</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">SiLU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden_dim</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">),</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">):</span>
+        <span class="n">emb</span> <span class="o">=</span> <span class="n">timestep_embedding</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_dim</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="p">(</span><span class="n">emb</span><span class="p">)</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>5. Text conditions：prompt 怎麼控制 image？</h2>
+<p>如果題目提 text condition，最標準是 cross-attention：image tokens 當 query，text encoder tokens 當 key/value。</p>
+
+
+<div class="good">
+<b>Text condition 實際 shape 流程：</b><br>
+一個 prompt 例如 <code>"cat is on a skateboard"</code> 不會直接丟進 DiT。它會先經過 tokenizer 和 text encoder，變成一串 text token embeddings。
+</div>
+
+<div class="svgbox">
+<svg width="1080" height="300" viewBox="0 0 1080 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrowTextBlock" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+  <rect x="25" y="25" width="1030" height="230" rx="20" fill="#fff7ed" stroke="#fed7aa"/>
+  <text x="55" y="65" font-size="22" font-weight="700" fill="#9a3412">Prompt → text tokens → cross-attention condition</text>
+
+  <rect x="70" y="115" width="220" height="74" rx="14" fill="#ffffff" stroke="#fdba74"/>
+  <text x="94" y="146" font-size="15" fill="#111827">"cat is on a skateboard"</text>
+  <text x="120" y="172" font-size="13" fill="#64748b">raw string</text>
+
+  <line x1="305" y1="152" x2="390" y2="152" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowTextBlock)"/>
+  <text x="317" y="130" font-size="14" fill="#581c87">tokenizer</text>
+
+  <rect x="410" y="115" width="180" height="74" rx="14" fill="#fef3c7" stroke="#fbbf24"/>
+  <text x="452" y="145" font-size="15" fill="#92400e">input_ids</text>
+  <text x="450" y="171" font-size="13" fill="#64748b">[B, N_text]</text>
+
+  <line x1="610" y1="152" x2="695" y2="152" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowTextBlock)"/>
+  <text x="614" y="130" font-size="14" fill="#581c87">text encoder</text>
+
+  <rect x="715" y="100" width="240" height="104" rx="14" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="766" y="135" font-size="16" font-weight="700" fill="#1e3a8a">text tokens</text>
+  <text x="760" y="162" font-size="14" fill="#334155">[B, N_text, D_text]</text>
+  <text x="759" y="187" font-size="14" fill="#334155">project → [B, N_text, D]</text>
+
+  <text x="55" y="235" font-size="14" fill="#64748b">Then cross-attention uses image tokens as Q and text tokens as K/V.</text>
+</svg>
+</div>
+
+<div class="math">"cat is on a skateboard" → input_ids [B,N_text] → text_encoder → [B,N_text,D_text] → text_proj → [B,N_text,D]</div>
+
+<div class="code-wrap">
+  <div class="code-title">TEXT CONDITION SHAPE FLOW</div>
+  <pre><code class="highlight"><span class="c1"># Interview-level view.</span>
+<span class="c1"># You usually do NOT implement the tokenizer/text encoder from scratch.</span>
+
+<span class="n">prompts</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;cat is on a skateboard&quot;</span><span class="p">]</span>
+
+<span class="n">encoded</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span>
+    <span class="n">prompts</span><span class="p">,</span>
+    <span class="n">padding</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">truncation</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">input_ids</span> <span class="o">=</span> <span class="n">encoded</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">]</span>
+<span class="n">attention_mask</span> <span class="o">=</span> <span class="n">encoded</span><span class="p">[</span><span class="s2">&quot;attention_mask&quot;</span><span class="p">]</span>
+<span class="c1"># input_ids:      [B, N_text]</span>
+<span class="c1"># attention_mask: [B, N_text]</span>
+
+<span class="n">text_out</span> <span class="o">=</span> <span class="n">text_encoder</span><span class="p">(</span>
+    <span class="n">input_ids</span><span class="o">=</span><span class="n">input_ids</span><span class="p">,</span>
+    <span class="n">attention_mask</span><span class="o">=</span><span class="n">attention_mask</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">text_tokens</span> <span class="o">=</span> <span class="n">text_out</span><span class="o">.</span><span class="n">last_hidden_state</span>
+<span class="c1"># text_tokens: [B, N_text, D_text]</span>
+
+<span class="n">text_tokens</span> <span class="o">=</span> <span class="n">text_proj</span><span class="p">(</span><span class="n">text_tokens</span><span class="p">)</span>
+<span class="c1"># text_tokens: [B, N_text, D]</span>
+<span class="c1"># Now D matches image token hidden dim.</span>
+
+<span class="c1"># Cross-attention:</span>
+<span class="c1"># image tokens are Q: [B, N_img, D]</span>
+<span class="c1"># text tokens are K,V: [B, N_text, D]</span>
+</code></pre>
+</div>
+
+
+
+<div class="svgbox">
+<svg width="1080" height="390" viewBox="0 0 1080 390" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrowc" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+  <rect x="25" y="25" width="1030" height="320" rx="20" fill="#f8fafc" stroke="#e5e7eb"/>
+  <text x="55" y="65" font-size="24" font-weight="700" fill="#111827">Cross-attention: image tokens query text tokens</text>
+
+  <rect x="80" y="145" width="220" height="80" rx="14" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="112" y="178" font-size="17" font-weight="700" fill="#1e3a8a">Image tokens</text>
+  <text x="110" y="204" font-size="13" fill="#334155">Q: [B,N_img,D]</text>
+
+  <rect x="430" y="90" width="235" height="80" rx="14" fill="#fef3c7" stroke="#fde68a"/>
+  <text x="468" y="123" font-size="17" font-weight="700" fill="#92400e">Text tokens</text>
+  <text x="462" y="149" font-size="13" fill="#334155">K: [B,N_text,D]</text>
+
+  <rect x="430" y="225" width="235" height="80" rx="14" fill="#fef3c7" stroke="#fde68a"/>
+  <text x="468" y="258" font-size="17" font-weight="700" fill="#92400e">Text tokens</text>
+  <text x="462" y="284" font-size="13" fill="#334155">V: [B,N_text,D]</text>
+
+  <rect x="795" y="145" width="220" height="80" rx="14" fill="#ecfdf5" stroke="#bbf7d0"/>
+  <text x="827" y="178" font-size="17" font-weight="700" fill="#166534">Text-aware image</text>
+  <text x="832" y="204" font-size="13" fill="#334155">[B,N_img,D]</text>
+
+  <line x1="300" y1="185" x2="425" y2="130" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowc)"/>
+  <line x1="300" y1="185" x2="425" y2="265" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowc)"/>
+  <line x1="665" y1="185" x2="790" y2="185" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowc)"/>
+
+  <text x="355" y="104" font-size="14" fill="#64748b">attention over prompt words</text>
+  <text x="700" y="160" font-size="14" fill="#581c87">conditioned update</text>
+</svg>
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">CROSS ATTENTION — LIKELY IF TEXT CONDITIONED</div>
+  <pre><code class="highlight"><span class="k">class</span><span class="w"> </span><span class="nc">CrossAttention</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Text-conditioned cross-attention.</span>
+
+<span class="sd">    Image tokens are queries.</span>
+<span class="sd">    Text tokens are keys and values.</span>
+
+<span class="sd">    x:</span>
+<span class="sd">        image tokens, [B, N_img, D]</span>
+
+<span class="sd">    context:</span>
+<span class="sd">        text encoder tokens, [B, N_text, D]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="k">assert</span> <span class="n">dim</span> <span class="o">%</span> <span class="n">num_heads</span> <span class="o">==</span> <span class="mi">0</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span> <span class="o">=</span> <span class="n">num_heads</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span> <span class="o">=</span> <span class="n">dim</span> <span class="o">//</span> <span class="n">num_heads</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">to_q</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">to_k</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">to_v</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
+        <span class="n">B</span><span class="p">,</span> <span class="n">N_img</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">N_text</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="n">q</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_q</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_k</span><span class="p">(</span><span class="n">context</span><span class="p">)</span>
+        <span class="n">v</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_v</span><span class="p">(</span><span class="n">context</span><span class="p">)</span>
+
+        <span class="n">q</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N_img</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">k</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N_text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">v</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N_text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span><span class="p">)</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+
+        <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span> <span class="o">**</span> <span class="o">-</span><span class="mf">0.5</span>
+
+        <span class="n">attn</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">@</span> <span class="n">k</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="n">scale</span>
+        <span class="n">attn</span> <span class="o">=</span> <span class="n">attn</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="c1"># attn: [B, heads, N_img, N_text]</span>
+
+        <span class="n">out</span> <span class="o">=</span> <span class="n">attn</span> <span class="o">@</span> <span class="n">v</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N_img</span><span class="p">,</span> <span class="n">D</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>6. Transformer block → DiT block：多了什麼？</h2>
+<p>如果他要你寫 simplified DiT，可以先寫 <code>tokens += t_emb[:, None, :]</code>。如果他追問真正 DiT，準備 AdaLN block。</p>
+
+<h3>先看：一般 (vanilla) Transformer block</h3>
+<p>下面是 Pre-LN 現代寫法。骨架是 <code>norm → self-attn → residual → (optional cross-attn) → norm → MLP → residual</code>。<b>沒有 timestep、沒有 AdaLN、沒有 gate</b>。DiT 是在這個骨架上加東西，所以先把這個記熟。</p>
+
+<div class="code-wrap">
+  <div class="code-title">VANILLA TRANSFORMER BLOCK — PRE-LN, FOR COMPARISON</div>
+  <pre><code class="highlight"><span class="k">class</span> <span class="nc">TransformerBlock</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Vanilla Transformer block, Pre-LN style.</span>
+
+<span class="sd">    Contains:</span>
+<span class="sd">        1. self-attention over tokens</span>
+<span class="sd">        2. optional cross-attention to encoder tokens</span>
+<span class="sd">        3. MLP</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">,</span> <span class="n">mlp_ratio</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">use_cross_attn</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_cross_attn</span> <span class="o">=</span> <span class="n">use_cross_attn</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>                    <span class="c1"># 有 affine (default)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">self_attn</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">MultiheadAttention</span><span class="p">(</span>
+            <span class="n">dim</span><span class="p">,</span>
+            <span class="n">num_heads</span><span class="p">,</span>
+            <span class="n">batch_first</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">use_cross_attn</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">norm_cross</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cross_attn</span> <span class="o">=</span> <span class="n">CrossAttention</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>                    <span class="c1"># 有 affine</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">mlp_ratio</span> <span class="o">*</span> <span class="n">dim</span><span class="p">),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">GELU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">mlp_ratio</span> <span class="o">*</span> <span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="c1"># 沒有 self.adaLN — 沒有 condition 要注入</span>
+
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">memory</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>                <span class="c1"># 沒有 c (timestep)</span>
+        <span class="c1"># 1. Self-attention</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm1</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>                              <span class="c1"># plain LN, 沒有 modulate</span>
+        <span class="n">h</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">self_attn</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">h</span>                                      <span class="c1"># 純殘差, 沒有 gate</span>
+
+        <span class="c1"># 2. Cross-attention (encoder-decoder 才有)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_cross_attn</span> <span class="ow">and</span> <span class="n">memory</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cross_attn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm_cross</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">memory</span><span class="p">)</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">h</span>
+
+        <span class="c1"># 3. FFN</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm2</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>                              <span class="c1"># plain LN</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">h</span>                                      <span class="c1"># 純殘差</span>
+
+        <span class="k">return</span> <span class="n">x</span>
+</code></pre>
+</div>
+
+<h3>對照表：DiT block 在 vanilla 上動了 5 個地方</h3>
+<p class="small">同樣是 <code>norm → attn → residual → norm → MLP → residual</code>，DiT 只是在每一個「norm 之後」和「加回去之前」插入 timestep 控制。</p>
+
+<table>
+<thead>
+<tr><th>#</th><th>Vanilla Transformer</th><th>DiT Block</th><th>DiT 為什麼要這樣？</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><b>1. forward 簽名</b></td>
+<td><code>forward(x, memory=None)</code></td>
+<td><code>forward(x, c, text_tokens=None)</code></td>
+<td>要吃 timestep <code>c</code> 做 conditioning</td>
+</tr>
+<tr>
+<td><b>2. LayerNorm</b></td>
+<td><code>nn.LayerNorm(dim)</code> 有 affine</td>
+<td><code>nn.LayerNorm(dim, elementwise_affine=False)</code></td>
+<td>γ/β 改由 AdaLN 從 <code>c</code> 動態產生，不再是固定 learn 參數</td>
+</tr>
+<tr>
+<td><b>3. AdaLN 分支</b></td>
+<td>沒有</td>
+<td><code>nn.Sequential(SiLU, Linear(dim → 6·dim))</code></td>
+<td>從 <code>c</code> 一次生 6 個向量：<code>(shift, scale, gate) × 2</code>（MSA 和 MLP 各一組）</td>
+</tr>
+<tr>
+<td><b>4. Norm 之後</b></td>
+<td><code>h = norm1(x)</code></td>
+<td><code>h = modulate(norm1(x), shift, scale)</code></td>
+<td>LN 完把 timestep「打」進 activation：<code>y = LN(x) · (1 + scale) + shift</code></td>
+</tr>
+<tr>
+<td><b>5. Residual 加法</b></td>
+<td><code>x = x + h</code></td>
+<td><code>x = x + gate[:, None, :] * h</code></td>
+<td>每個 residual 前多一個 gate。初始化 gate ≈ 0 → block 一開始接近 identity，收斂更穩</td>
+</tr>
+</tbody>
+</table>
+
+<div class="note">
+<b>一句話記法：</b>DiT = Transformer + 「每個 norm 前後、每個 residual 上」都塞進 timestep condition。骨架完全沒變。
+</div>
+
+<h3>接著看：DiT block 怎麼把 <code>c</code> 塞進來</h3>
+
+<div class="good">
+<b>LayerNorm vs AdaLN：γ / β 到底差在哪？</b><br>
+普通 LayerNorm 的 <code>gamma</code>/<code>beta</code> 是 model 參數，所有 samples 共用同一組；AdaLN 則是用 condition vector，例如 timestep embedding <code>c</code>，為每個 sample 產生自己的 <code>shift</code>/<code>scale</code>。所以 diffusion timestep 可以真的改變每個 block 的 normalization 行為。
+</div>
+
+<table>
+<thead>
+<tr><th>方法</th><th>γ/β 對誰客製化</th><th>形狀</th><th>自由度</th></tr>
+</thead>
+<tbody>
+<tr>
+<td>LayerNorm</td>
+<td>全部 samples 共用一組</td>
+<td><code>[D]</code></td>
+<td>最死板；同一層永遠同一組 affine 參數</td>
+</tr>
+<tr>
+<td>AdaLN</td>
+<td>每個 sample 一組，由 condition 產生</td>
+<td><code>[B, D]</code></td>
+<td>中等；每張圖 / 每個 timestep 都可以不同</td>
+</tr>
+</tbody>
+</table>
+
+<div class="math">LayerNorm: y = LN(x) * gamma[D] + beta[D]</div>
+<div class="math">AdaLN: y = LN(x) * (1 + scale[B,D]) + shift[B,D]</div>
+
+<div class="note">
+<b>面試記法：</b><br>
+LayerNorm 是「這一層固定一套 γ/β」；AdaLN 是「condition 進來後，幫每個 sample 生成一套 γ/β」。在 DiT 裡，condition 通常來自 timestep embedding，也可以融合 class/text condition。
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">DiT BLOCK — ADVANCED / FOLLOW-UP</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">modulate</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">shift</span><span class="p">,</span> <span class="n">scale</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    AdaLN modulation.</span>
+
+<span class="sd">    x:     [B, N, D]</span>
+<span class="sd">    shift: [B, D]</span>
+<span class="sd">    scale: [B, D]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">x</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">scale</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:])</span> <span class="o">+</span> <span class="n">shift</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">DiTBlock</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    DiT-style block.</span>
+
+<span class="sd">    Contains:</span>
+<span class="sd">        1. self-attention over image tokens</span>
+<span class="sd">        2. optional cross-attention to text tokens</span>
+<span class="sd">        3. MLP</span>
+<span class="sd">        4. timestep conditioning through AdaLN shift/scale/gate</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">,</span> <span class="n">mlp_ratio</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">use_cross_attn</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_cross_attn</span> <span class="o">=</span> <span class="n">use_cross_attn</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">elementwise_affine</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">self_attn</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">MultiheadAttention</span><span class="p">(</span>
+            <span class="n">dim</span><span class="p">,</span>
+            <span class="n">num_heads</span><span class="p">,</span>
+            <span class="n">batch_first</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">use_cross_attn</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">norm_cross</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cross_attn</span> <span class="o">=</span> <span class="n">CrossAttention</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">elementwise_affine</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">mlp_ratio</span> <span class="o">*</span> <span class="n">dim</span><span class="p">),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">GELU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">mlp_ratio</span> <span class="o">*</span> <span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">),</span>
+        <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">adaLN</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">SiLU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="mi">6</span> <span class="o">*</span> <span class="n">dim</span><span class="p">),</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">text_tokens</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">shift_msa</span><span class="p">,</span> <span class="n">scale_msa</span><span class="p">,</span> <span class="n">gate_msa</span><span class="p">,</span> \
+        <span class="n">shift_mlp</span><span class="p">,</span> <span class="n">scale_mlp</span><span class="p">,</span> <span class="n">gate_mlp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">adaLN</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="o">.</span><span class="n">chunk</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">h</span> <span class="o">=</span> <span class="n">modulate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm1</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">shift_msa</span><span class="p">,</span> <span class="n">scale_msa</span><span class="p">)</span>
+        <span class="n">h</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">self_attn</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">gate_msa</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">*</span> <span class="n">h</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_cross_attn</span> <span class="ow">and</span> <span class="n">text_tokens</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cross_attn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm_cross</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">text_tokens</span><span class="p">)</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">h</span>
+
+        <span class="n">h</span> <span class="o">=</span> <span class="n">modulate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm2</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">shift_mlp</span><span class="p">,</span> <span class="n">scale_mlp</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">gate_mlp</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">*</span> <span class="n">h</span>
+
+        <span class="k">return</span> <span class="n">x</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>7. Mini Text-conditioned DiT：整個 forward 串起來</h2>
+<p>這段把 patchify、pos_embed、timestep conditioning、cross-attention block、unpatchify 串起來。這就是完整 skeleton。</p>
+
+<div class="code-wrap">
+  <div class="code-title">MINI TEXT-CONDITIONED DiT — FULL SKELETON</div>
+  <pre><code class="highlight"><span class="k">class</span><span class="w"> </span><span class="nc">MiniTextConditionedDiT</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Minimal text-conditioned DiT for latent diffusion.</span>
+
+<span class="sd">    Input:</span>
+<span class="sd">        z_t:         [B, C_lat, H_lat, W_lat]</span>
+<span class="sd">        t:           [B]</span>
+<span class="sd">        text_tokens: [B, N_text, D]</span>
+
+<span class="sd">    Output:</span>
+<span class="sd">        pred_eps:    [B, C_lat, H_lat, W_lat]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">latent_size</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span>
+        <span class="n">patch_size</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="n">latent_channels</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+        <span class="n">hidden_dim</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>
+        <span class="n">depth</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+        <span class="n">num_heads</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">latent_size</span> <span class="o">=</span> <span class="n">latent_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">patch_size</span> <span class="o">=</span> <span class="n">patch_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">latent_channels</span> <span class="o">=</span> <span class="n">latent_channels</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">patch_embed</span> <span class="o">=</span> <span class="n">PatchEmbed</span><span class="p">(</span>
+            <span class="n">img_size</span><span class="o">=</span><span class="n">latent_size</span><span class="p">,</span>
+            <span class="n">patch_size</span><span class="o">=</span><span class="n">patch_size</span><span class="p">,</span>
+            <span class="n">in_channels</span><span class="o">=</span><span class="n">latent_channels</span><span class="p">,</span>
+            <span class="n">hidden_dim</span><span class="o">=</span><span class="n">hidden_dim</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">pos_embed</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span>
+            <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">patch_embed</span><span class="o">.</span><span class="n">num_patches</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">)</span>
+        <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">time_embed</span> <span class="o">=</span> <span class="n">TimestepEmbedder</span><span class="p">(</span><span class="n">hidden_dim</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ModuleList</span><span class="p">([</span>
+            <span class="n">DiTBlock</span><span class="p">(</span><span class="n">hidden_dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">,</span> <span class="n">use_cross_attn</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">depth</span><span class="p">)</span>
+        <span class="p">])</span>
+
+        <span class="n">patch_dim</span> <span class="o">=</span> <span class="n">patch_size</span> <span class="o">*</span> <span class="n">patch_size</span> <span class="o">*</span> <span class="n">latent_channels</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">final</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden_dim</span><span class="p">,</span> <span class="n">patch_dim</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">z_t</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">text_tokens</span><span class="p">):</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">patch_embed</span><span class="p">(</span><span class="n">z_t</span><span class="p">)</span>       <span class="c1"># [B, N, D]</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">pos_embed</span>
+
+        <span class="n">c</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_embed</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>          <span class="c1"># [B, D]</span>
+
+        <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span><span class="p">:</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">block</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">text_tokens</span><span class="o">=</span><span class="n">text_tokens</span><span class="p">)</span>
+
+        <span class="n">patches</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">final</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>         <span class="c1"># [B, N, P*P*C]</span>
+
+        <span class="n">pred_eps</span> <span class="o">=</span> <span class="n">unpatchify</span><span class="p">(</span>
+            <span class="n">patches</span><span class="p">,</span>
+            <span class="n">img_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">latent_size</span><span class="p">,</span>
+            <span class="n">patch_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">patch_size</span><span class="p">,</span>
+            <span class="n">out_channels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">latent_channels</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">pred_eps</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>8. MSE loss：訓練 DiT 的 objective</h2>
+<p>考點寫 MSE loss。這就是 latent diffusion 的標準 noise-prediction loss。</p>
+<div class="math">z_t = sqrt(alpha_bar_t) * z0 + sqrt(1 - alpha_bar_t) * eps</div>
+<div class="math">loss = MSE(DiT(z_t, t, text), eps)</div>
+
+<div class="code-wrap">
+  <div class="code-title">LATENT DIFFUSION MSE LOSS</div>
+  <pre><code class="highlight"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn.functional</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">F</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">dit_latent_diffusion_loss</span><span class="p">(</span><span class="n">dit</span><span class="p">,</span> <span class="n">vae</span><span class="p">,</span> <span class="n">images</span><span class="p">,</span> <span class="n">text_tokens</span><span class="p">,</span> <span class="n">alpha_bar</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Train DiT in VAE latent space with MSE noise prediction.</span>
+
+<span class="sd">    1. image -&gt; latent z0 using frozen VAE</span>
+<span class="sd">    2. q_sample: z0 -&gt; z_t</span>
+<span class="sd">    3. DiT predicts eps</span>
+<span class="sd">    4. MSE(pred_eps, eps)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+        <span class="n">z0</span> <span class="o">=</span> <span class="n">vae</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">images</span><span class="p">)</span>  <span class="c1"># [B, C_lat, H/8, W/8]</span>
+
+    <span class="n">B</span> <span class="o">=</span> <span class="n">z0</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">z0</span><span class="o">.</span><span class="n">device</span>
+    <span class="n">T</span> <span class="o">=</span> <span class="n">alpha_bar</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="p">(</span><span class="n">B</span><span class="p">,),</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
+
+    <span class="n">eps</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn_like</span><span class="p">(</span><span class="n">z0</span><span class="p">)</span>
+
+    <span class="n">alpha_bar_t</span> <span class="o">=</span> <span class="n">extract</span><span class="p">(</span><span class="n">alpha_bar</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">z0</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="n">z_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">alpha_bar_t</span><span class="p">)</span> <span class="o">*</span> <span class="n">z0</span> \
+        <span class="o">+</span> <span class="n">torch</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha_bar_t</span><span class="p">)</span> <span class="o">*</span> <span class="n">eps</span>
+
+    <span class="n">pred_eps</span> <span class="o">=</span> <span class="n">dit</span><span class="p">(</span><span class="n">z_t</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">text_tokens</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">F</span><span class="o">.</span><span class="n">mse_loss</span><span class="p">(</span><span class="n">pred_eps</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>9. High-resolution image：progressive training</h2>
+<p>高解析度的問題是 token 數變多，而 attention cost 約是 <code>N²</code>。所以先低解析訓練，再高解析 fine-tune。</p>
+
+<div class="svgbox">
+<svg width="1080" height="390" viewBox="0 0 1080 390" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrowg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+  <rect x="25" y="25" width="1030" height="320" rx="20" fill="#faf5ff" stroke="#ddd6fe"/>
+  <text x="55" y="65" font-size="24" font-weight="700" fill="#581c87">Progressive training for high resolution</text>
+
+  <rect x="80" y="145" width="230" height="95" rx="16" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="115" y="178" font-size="18" font-weight="700" fill="#1e3a8a">Low-res first</text>
+  <text x="115" y="204" font-size="14" fill="#334155">256 image → 32 latent</text>
+  <text x="115" y="224" font-size="14" fill="#334155">cheap, stable</text>
+
+  <rect x="425" y="145" width="230" height="95" rx="16" fill="#fef3c7" stroke="#fde68a"/>
+  <text x="462" y="178" font-size="18" font-weight="700" fill="#92400e">High-res continue</text>
+  <text x="462" y="204" font-size="14" fill="#334155">512 image → 64 latent</text>
+  <text x="462" y="224" font-size="14" fill="#334155">more detail</text>
+
+  <rect x="770" y="145" width="230" height="95" rx="16" fill="#ecfdf5" stroke="#bbf7d0"/>
+  <text x="802" y="178" font-size="18" font-weight="700" fill="#166534">Very high-res</text>
+  <text x="802" y="204" font-size="14" fill="#334155">1024 image → 128 latent</text>
+  <text x="802" y="224" font-size="14" fill="#334155">fine-tune / crop</text>
+
+  <line x1="310" y1="192" x2="420" y2="192" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowg)"/>
+  <line x1="655" y1="192" x2="765" y2="192" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrowg)"/>
+
+  <text x="80" y="295" font-size="14" fill="#64748b">Goal: learn coarse structure at lower cost, then adapt to higher spatial detail.</text>
+</svg>
+</div>
+
+
+<div class="code-wrap">
+  <div class="code-title">PROGRESSIVE TRAINING PSEUDOCODE</div>
+  <pre><code class="highlight"><span class="c1"># Progressive training idea for high-resolution generation.</span>
+
+<span class="c1"># Stage 0: train VAE first.</span>
+<span class="n">train_vae</span><span class="p">(</span><span class="n">images</span><span class="p">)</span>
+
+<span class="c1"># Stage 1: train DiT at lower resolution.</span>
+<span class="c1"># Example:</span>
+<span class="c1">#   image 256x256 -&gt; latent 32x32</span>
+<span class="n">train_dit</span><span class="p">(</span>
+    <span class="n">image_resolution</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span>
+    <span class="n">latent_resolution</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
+    <span class="n">init_from</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Stage 2: continue at higher resolution.</span>
+<span class="c1"># Example:</span>
+<span class="c1">#   image 512x512 -&gt; latent 64x64</span>
+<span class="n">train_dit</span><span class="p">(</span>
+    <span class="n">image_resolution</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>
+    <span class="n">latent_resolution</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span>
+    <span class="n">init_from</span><span class="o">=</span><span class="s2">&quot;low_res_checkpoint.pt&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Stage 3: optional very high resolution.</span>
+<span class="c1"># Example:</span>
+<span class="c1">#   image 1024x1024 -&gt; latent 128x128</span>
+<span class="n">train_dit</span><span class="p">(</span>
+    <span class="n">image_resolution</span><span class="o">=</span><span class="mi">1024</span><span class="p">,</span>
+    <span class="n">latent_resolution</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span>
+    <span class="n">init_from</span><span class="o">=</span><span class="s2">&quot;high_res_checkpoint.pt&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre>
+</div>
+
+</section>
+
+<section class="card">
+<h2>10. 面試 priority</h2>
+<table>
+<thead>
+<tr><th>Priority</th><th>要會</th><th>原因</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><code>PatchEmbed</code> + <code>unpatchify</code></td><td>DiT 最基本 shape flow</td></tr>
+<tr><td>2</td><td>self-attention / Transformer block</td><td>Transformer 核心</td></tr>
+<tr><td>3</td><td>timestep embedding</td><td>diffusion 必須知道 noise level</td></tr>
+<tr><td>4</td><td>positional embedding 比較</td><td>題目考點明確列出</td></tr>
+<tr><td>5</td><td>cross-attention</td><td>text condition 核心</td></tr>
+<tr><td>6</td><td>latent diffusion MSE loss</td><td>把 DiT 接到訓練 objective</td></tr>
+<tr><td>Bonus</td><td>RoPE / AdaLN / progressive training</td><td>follow-up 加分</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="card">
+<h2>11. Cheat sheet</h2>
+
+<div class="code-wrap">
+  <div class="code-title">CHEAT SHEET</div>
+  <pre><code>DiT interview answer:
+
+DiT is a diffusion model where the denoiser is a Transformer.
+
+Pipeline:
+    image -&gt; VAE encoder -&gt; latent z0
+    add noise: z0 -&gt; z_t
+    patchify z_t -&gt; tokens
+    add positional embedding or use RoPE
+    timestep conditioning
+    self-attention over image tokens
+    optional cross-attention to text tokens
+    final projection -&gt; unpatchify
+    pred_eps same shape as z_t
+    loss = MSE(pred_eps, eps)
+
+Important shapes:
+    image:  [B, 3, 512, 512]
+    latent: [B, 4, 64, 64]       # VAE 8x
+    tokens: [B, N, D]
+
+Patch size effect:
+    latent 64, patch 2 -&gt; 32 * 32 = 1024 tokens
+    latent 64, patch 4 -&gt; 16 * 16 = 256 tokens
+
+Position:
+    learnable: easy, fixed resolution
+    2D sin-cos: fixed, stable
+    RoPE: rotate q/k, captures relative distance
+    mmRoPE: multi-axis / multi-modal RoPE
+
+High-res:
+    attention cost ~ N^2
+    train low-res first, then fine-tune high-res</code></pre>
+</div>
+
+</section>
+
+<div class="footer">Standalone offline HTML study note.</div>
+</div>
+</body>
+</html>
