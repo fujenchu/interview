@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAE / DiT Deep-Dive Q&A — Interview Review</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#ffffff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#7c3aed; --code-bg:#0b1020; --code-head:#111827;
+  --teal:#0e5566; --amber:#b45309; --coral:#b91c1c; --emerald:#059669;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;
+}
+.page { max-width:1120px; margin:0 auto; padding:32px 18px 78px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#f5f3ff,#fff); }
+h1 { font-size:34px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:24px; line-height:1.25; margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h3 { font-size:18px; margin:20px 0 8px; }
+h2 .qnum {
+  display:inline-block; background:#7c3aed; color:#fff; font-size:13px; padding:3px 10px;
+  border-radius:8px; margin-right:8px; vertical-align:middle; letter-spacing:.08em;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+}
+p { margin:12px 0; }
+ul,ol { padding-left:24px; }
+li { margin:6px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0; font-size:14px;
+}
+.ascii {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#0f172a; color:#e2e8f0; padding:14px 16px; border-radius:10px;
+  overflow-x:auto; white-space:pre; margin:12px 0; font-size:12.5px; line-height:1.5;
+}
+.ascii .hi { color:#fbbf24; font-weight:700; }
+.ascii .ok { color:#34d399; font-weight:700; }
+.ascii .no { color:#f87171; font-weight:700; }
+.ascii .m  { color:#94a3b8; font-style:italic; }
+table { width:100%; border-collapse:collapse; margin:14px 0; font-size:14.5px; }
+th,td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; }
+th { background:#f1f5f9; text-align:left; }
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; margin:10px 0; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; margin:10px 0; }
+.warn { background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; padding:12px 14px; margin:10px 0; }
+.tldr { background:#f5f3ff; border:1px solid #ddd6fe; border-radius:12px; padding:12px 14px; margin:14px 0 4px; }
+.tldr b { color:#5b21b6; }
+.pill { display:inline-block; background:#ede9fe; color:#5b21b6; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:800; margin:3px 4px 3px 0; }
+.toc a { display:block; padding:6px 8px; color:#334155; text-decoration:none; border-radius:6px; }
+.toc a:hover { background:#f1f5f9; color:#5b21b6; }
+.toc-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:4px 16px; }
+@media (max-width: 720px) { .toc-grid { grid-template-columns:1fr; } }
+.answer-tag { display:inline-block; background:#059669; color:#fff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:700; letter-spacing:.06em; margin-bottom:8px; }
+.question-tag { display:inline-block; background:#0e5566; color:#fff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:700; letter-spacing:.06em; margin-bottom:8px; }
+.svgbox { margin:14px 0; }
+svg { max-width:100%; height:auto; display:block; margin:0 auto; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>VAE / DiT Deep-Dive Q&A · Interview Review</h1>
+<p>面試常被追問的細節、我原本沒想清楚的地方。每題三段：<b>問題</b> → <b>核心答案</b> → <b>面試短答</b>。掃描右邊的 TOC 找你想複習的主題。</p>
+<div>
+<span class="pill">Reparameterization</span>
+<span class="pill">KL formula</span>
+<span class="pill">Modern VAE arch</span>
+<span class="pill">Inductive bias</span>
+<span class="pill">CV vs LLM attention</span>
+<span class="pill">LayerNorm / GroupNorm / BatchNorm</span>
+<span class="pill">AdaLN</span>
+</div>
+</section>
+
+<section class="card toc">
+<h2>目錄</h2>
+<div class="toc-grid">
+<a href="#q1">Q1. Reparameterization 為什麼可微？</a>
+<a href="#q2">Q2. KL formula 怎麼背？</a>
+<a href="#q3">Q3. Modern VAE 跟教科書版差在哪？</a>
+<a href="#q4">Q4. 為什麼 VAE 不用 Transformer？</a>
+<a href="#q5">Q5. Inductive bias 是什麼意思？</a>
+<a href="#q6">Q6. CV attention vs LLM attention 差別？</a>
+<a href="#q7">Q7. VAE 的 attention 為什麼不算 Transformer？</a>
+<a href="#q8">Q8. Transformer 用 LN，為什麼 VAE 用 GN？</a>
+<a href="#q9">Q9. LN vs AdaLN 的 γ/β 形狀？</a>
+<a href="#q10">Q10. BN / LN / GN 都是訓完固定？</a>
+<a href="#cheat">🃏 一頁 cheat sheet</a>
+</div>
+</section>
+
+<!-- ======================== Q1 ======================== -->
+<section class="card" id="q1">
+<h2><span class="qnum">Q1</span> Reparameterization 為什麼可微？</h2>
+
+<span class="question-tag">Q</span>
+<p>直接 <code>z = torch.normal(mu, sigma)</code> 為什麼沒有梯度？改寫成 <code>z = mu + sigma * eps</code> 為什麼就有梯度？</p>
+
+<span class="answer-tag">A</span>
+<h3>「梯度」的定義：參數變一點點，輸出變多少</h3>
+<p>看 <code>z = torch.normal(mu=5, sigma=1)</code>：call 三次會得到不同的 z（例如 4.7, 5.3, 5.9）。問：「mu 變 0.01，z 變多少？」答：<b>隨機的，每次都不一樣</b>——這種情況<b>梯度沒有定義</b>。PyTorch 遇到這行直接放棄 backprop，梯度被切斷。</p>
+
+<h3>把隨機性「搬到外面」</h3>
+<div class="math">eps = torch.randn_like(mu)   # 先抽一個隨機數，跟 mu, sigma 完全無關</div>
+<div class="math">z = mu + sigma * eps         # 現在 z 是 (mu, sigma, 常數 eps) 的線性函數</div>
+<p>在<b>單次 forward pass 內</b>，<code>eps</code> 已經抽好、就是個固定數字。所以 <code>z</code> 就是純線性運算，梯度一目了然：<code>∂z/∂mu = 1</code>，<code>∂z/∂sigma = eps</code>。</p>
+
+<h3>計算圖看得最清楚</h3>
+<div class="ascii">
+<span class="no">❌ 沒有 reparameterization</span>
+   mu ────┐
+          ├──▶ [torch.normal] ──▶ z ──▶ ... ──▶ loss
+   sigma ─┘         ↑
+              <span class="m">這裡是黑盒隨機採樣</span>
+              <span class="m">PyTorch 不知道怎麼算梯度 → 斷了</span>
+
+<span class="ok">✅ Reparameterization</span>
+   eps ~ N(0,1)  <span class="m">(不需要梯度)</span>
+                        │
+   mu ────────┐         │
+              +─── * ─── z ──▶ ... ──▶ loss
+   sigma ─────┘             ↑
+              <span class="m">普通加法乘法都是可微 op</span>
+              <span class="m">梯度可以正常反傳回 mu, sigma</span>
+</div>
+
+<h3>類比：擲骰子</h3>
+<ul>
+<li><b>直接採樣</b>：「roll 一個平均值 μ、變異 σ 的骰子」——問「μ 對結果的敏感度」，只能聳肩</li>
+<li><b>Reparameterization</b>：「先擲一個標準骰子得到 eps=0.7（記住），再算 μ + σ·0.7」——問「μ 對結果的敏感度」，明確：<b>1</b></li>
+</ul>
+
+<div class="tldr">
+<b>面試短答：</b>採樣操作對 μ, σ 沒有梯度（因為輸出是隨機的）。Reparameterization 把隨機性搬到一個獨立的 <code>eps ~ N(0,1)</code> 上，讓 <code>z = μ + σ·ε</code> 變成 μ, σ 的可微線性函數。<b>隨機性還在（不同 forward 給不同 z），但 μ, σ 到 z 的計算路徑純數學可微</b>。
+</div>
+</section>
+
+<!-- ======================== Q2 ======================== -->
+<section class="card" id="q2">
+<h2><span class="qnum">Q2</span> KL formula 怎麼背？</h2>
+
+<span class="question-tag">Q</span>
+<p><code>l_kl = -0.5 * (1 + logvar - mu.pow(2) - logvar.exp()).mean()</code> 這個很難記，有沒有訣竅？</p>
+
+<span class="answer-tag">A</span>
+<h3>不要背 code 版本，背「有物理意義的原始版」</h3>
+<div class="math">KL = 0.5 · (μ² + σ² − 1 − log σ²)</div>
+
+<p>四項每項都有物理意義：</p>
+<table>
+<thead><tr><th>項</th><th>意思</th></tr></thead>
+<tbody>
+<tr><td><code>+ μ²</code></td><td>均值偏 0 的懲罰——μ 越遠離 0，罰越重</td></tr>
+<tr><td><code>+ σ²</code></td><td>變異數太大的懲罰——σ² 爆炸，罰爆炸</td></tr>
+<tr><td><code>− log σ²</code></td><td>變異數太小的懲罰——σ² → 0 時 −log σ² → +∞</td></tr>
+<tr><td><code>− 1</code></td><td>校準常數，讓最小值 = 0（在 μ=0, σ²=1 時）</td></tr>
+</tbody>
+</table>
+
+<h3>驗證：代入幾組值</h3>
+<ul>
+<li>μ=0, σ²=1 → <code>0 + 1 − 1 − 0 = 0</code> ✓ 完美貼合 N(0,1)，罰 0</li>
+<li>μ=5, σ²=1 → <code>25 + 1 − 1 − 0 = 25</code> 均值太偏</li>
+<li>μ=0, σ²=100 → <code>0 + 100 − 1 − 4.6 ≈ 94</code> 方差爆炸</li>
+<li>μ=0, σ²=0.01 → <code>0 + 0.01 − 1 − (−4.6) ≈ 3.6</code> 方差太小</li>
+</ul>
+
+<h3>從「原始版」推回 code 版</h3>
+<p>兩步機械轉換：</p>
+<ol>
+<li><code>log σ²</code> 換成 <code>logvar</code>，<code>σ²</code> 換成 <code>exp(logvar)</code>：<div class="math">KL = 0.5 · (μ² + exp(logvar) − 1 − logvar)</div></li>
+<li>整組乘 −1，前面補一個 −（正的東西在前，寫 code 順眼）：<div class="math">KL = −0.5 · (1 + logvar − μ² − exp(logvar))</div></li>
+</ol>
+
+<h3>快速 recall 記憶法</h3>
+<ul>
+<li><b>中文口訣</b>：「均方 + 變異 − 一 − 對數變異」（有物理意義的原始版，四項四詞）</li>
+<li><b>觀察</b>：logvar 出現<b>兩次</b>（一次直接、一次 <code>.exp()</code>），μ 只出現一次且一定是 <code>.pow(2)</code>——code 少任何一個就錯</li>
+<li><b>符號 pattern</b>：<code>+ + − −</code>（兩正兩負）</li>
+</ul>
+
+<div class="tldr">
+<b>面試短答：</b>KL(N(μ,σ²) ‖ N(0,I)) = 0.5·(μ² + σ² − 1 − log σ²)。物理意義是「你偏離 N(0,1) 多遠」——μ² 罰均值偏、σ²/−log σ² 一起把方差拉回 1、−1 是校準。<code>logvar = log σ²</code> 代進去、翻符號整理成 <code>−0.5·(1 + logvar − μ² − exp(logvar))</code> 就是 PyTorch 常見寫法。
+</div>
+</section>
+
+<!-- ======================== Q3 ======================== -->
+<section class="card" id="q3">
+<h2><span class="qnum">Q3</span> Modern VAE 跟教科書版差在哪？</h2>
+
+<span class="question-tag">Q</span>
+<p>教科書 VAE (encoder + decoder + MSE + KL) 跟 SD/DiT 用的 <code>AutoencoderKL</code> 差在哪些地方？</p>
+
+<span class="answer-tag">A</span>
+<table>
+<thead><tr><th>面向</th><th>教科書 minimal VAE</th><th>Modern VAE (AutoencoderKL)</th></tr></thead>
+<tbody>
+<tr><td>Latent 形狀</td><td>向量 <code>[B, 256]</code></td><td><b>空間 tensor</b> <code>[B, 4~16, H/8, W/8]</code></td></tr>
+<tr><td>Encoder 主結構</td><td>4 層 plain Conv2d</td><td>ResNet blocks + Attention + Downsample</td></tr>
+<tr><td>正規化</td><td>無</td><td><b>GroupNorm(32)</b></td></tr>
+<tr><td>激活函數</td><td>ReLU</td><td><b>SiLU (Swish)</b></td></tr>
+<tr><td>Attention</td><td>沒有</td><td><b>Mid-block 有 self-attention</b></td></tr>
+<tr><td>輸入解析度</td><td>硬綁 256×256 (因為 Flatten)</td><td>任意解析度 (全 conv)</td></tr>
+<tr><td>Reconstruction loss</td><td>MSE</td><td><b>LPIPS + GAN</b></td></tr>
+<tr><td>β (KL weight)</td><td>1.0</td><td><b>1e-6</b> (KL 只當保險)</td></tr>
+<tr><td>輸出範圍</td><td>Sigmoid → [0, 1]</td><td>Tanh 或 clamp</td></tr>
+<tr><td>推論時 scaling</td><td>直接用</td><td>乘 <code>scaling_factor</code> (≈ 0.18215)</td></tr>
+</tbody>
+</table>
+
+<h3>最深刻的差別：Latent 是「向量」還是「小張圖」？</h3>
+<div class="ascii">
+教科書版                            現代版 (SD / DiT)
+─────────────────────               ─────────────────────
+image [B, 3, 256, 256]              image [B, 3, 512, 512]
+      │                                   │
+      ▼ conv + Flatten                    ▼ conv (無 flatten)
+[B, 512·16·16]                      latent <span class="hi">[B, 4, 64, 64]</span>
+      │                                   ↑
+      ▼ Linear                       <span class="ok">還是「小張圖」！</span>
+mu, logvar [B, 256]                  <span class="ok">保留空間結構</span>
+      ↑
+   <span class="no">一個 code，沒有空間結構</span>
+</div>
+
+<p>「保留空間 latent」是所有其他差異的<b>根源</b>：</p>
+<ul>
+<li>可以接 diffusion（DiT / U-Net 需要空間 tokens）</li>
+<li>可以接 patchify → transformer</li>
+<li>參數量少（沒有那個巨大的 flatten Linear）</li>
+<li>可以吃任意解析度</li>
+</ul>
+
+<h3>Encoder 內部差異：Plain Conv → ResNet + Attention</h3>
+<div class="ascii">
+每個 downsample block:
+  ┌── ResNet Block ────────────────┐
+  │ x ──▶ GroupNorm → SiLU → Conv  │
+  │   └────── shortcut ──── + ─────┼──▶
+  │ 再一次 GN → SiLU → Conv         │
+  └────────────────────────────────┘
+  ↓ (再一個 ResNet Block)
+  ↓
+  ┌── Attention Block (只在低解析度) ─┐
+  │  self-attention on 64×64 map    │
+  └───────────────────────────────────┘
+  ↓
+  ┌── Downsample: Conv(k=3, s=2)  ┐
+  └───────────────────────────────┘
+</div>
+
+<div class="tldr">
+<b>面試短答：</b>教科書 VAE 是「Kingma 2013 精神：把圖壓成 code」；現代 VAE 是「大型 pretrained image tokenizer：全 conv、保留空間、LPIPS+GAN 訓、β 幾乎歸零」。<b>四個關鍵升級</b>：① Encoder 最後一層改 Conv（latent 從向量變空間 tensor）、② Plain Conv → ResNet + GroupNorm + SiLU、③ 低解析度插 self-attention、④ Loss 換成 LPIPS + PatchGAN + tiny KL。
+</div>
+</section>
+
+<!-- ======================== Q4 ======================== -->
+<section class="card" id="q4">
+<h2><span class="qnum">Q4</span> 為什麼 VAE 不用 Transformer？</h2>
+
+<span class="question-tag">Q</span>
+<p>既然 DiT 都把 U-Net 換成 Transformer 了，為什麼 VAE 還是用 CNN？</p>
+
+<span class="answer-tag">A</span>
+<p>五個層次的答案：</p>
+
+<h3>① 任務本質：重建是「局部」的</h3>
+<div class="ascii">
+需要看全域？                          局部就夠？
+─────────────────                     ─────────────────
+語言 (LLM)                            圖像重建 (VAE)
+  "it" 指誰？要看很遠                   鄰近像素統計 + 紋理
+  → Transformer 贏                     → CNN 贏
+
+擴散去噪 (DiT)                        壓縮 tokenization (VAE)
+  有雜訊，全域一致性重要                乾淨圖，局部細節保真
+  → Transformer 適合                   → CNN 更適合
+</div>
+<p>CNN 的兩個核心 inductive bias（<b>locality</b> + <b>translation equivariance</b>）在「重建像素」是 100% 對的假設。Transformer 拿掉這兩個 bias 換取全域關聯，但重建根本不需要全域。</p>
+
+<h3>② 成本：Attention 在像素級別炸掉</h3>
+<table>
+<thead><tr><th>解析度</th><th>Pixel tokens</th><th>Attention FLOPs</th></tr></thead>
+<tbody>
+<tr><td>64 × 64</td><td>4,096</td><td>16.8M</td></tr>
+<tr><td>256 × 256</td><td>65,536</td><td>4.3B</td></tr>
+<tr><td>512 × 512</td><td>262,144</td><td><b>68.7B</b></td></tr>
+<tr><td>1024 × 1024</td><td>1,048,576</td><td><b>1.1T</b></td></tr>
+</tbody>
+</table>
+<p>VAE 跑全解析度像素，每層 attention 根本跑不動。<b>DiT 能用 Transformer 是因為它跑在 latent (64×64) 上</b>——VAE 是把「pixel → latent」的那個模組，成本受不了。</p>
+
+<h3>③ 定位：VAE 是基礎設施，不是主力</h3>
+<div class="ascii">
+image ──▶ [VAE encoder] ──▶ latent ──▶ [DiT] ──▶ latent ──▶ [VAE decoder] ──▶ image
+          ↑                            ↑                    ↑
+       tokenizer                    生成主力             detokenizer
+       輕、快、穩                    花錢的地方             輕、快、穩
+       <span class="ok">CNN 剛好</span>                    <span class="ok">Transformer 剛好</span>          <span class="ok">CNN 剛好</span>
+</div>
+
+<h3>④ 訓練資料：VAE 見的圖不夠多，需要 inductive bias 補位</h3>
+<p>LLM 訓兆級 tokens、DiT 訓幾十億張圖，data 過了 inductive bias 的門檻。<b>VAE 見的圖比 DiT 少</b>，CNN 的內建假設是救命稻草。</p>
+
+<h3>⑤ 一次性 asset：沒有 scale up 的動機</h3>
+<p>VAE 訓完 freeze 永遠用，社群共享那幾個 checkpoint。<b>沒打算 scale up → Transformer 最大優勢消失</b>。</p>
+
+<h3>但…最新研究確實有用 Transformer 做 tokenizer</h3>
+<ul>
+<li><b>TiTok</b> (ByteDance, 2024)：ViT-based，一張 256×256 只用 <b>32 tokens</b> (!!)</li>
+<li><b>MAR</b> (Meta, 2024)：CNN AE，非 VAE 也非 Transformer</li>
+<li><b>Cosmos Tokenizer</b> (Nvidia, 2025)：CNN + attention 混合</li>
+</ul>
+<p>業界主流仍是 CNN VAE——因為「剛好夠用、便宜、穩定」。</p>
+
+<div class="tldr">
+<b>面試短答：</b>CNN 贏在四個地方——locality bias 對（重建是局部任務）、attention 在像素級成本炸掉、data 不多要靠 inductive bias、一次性 asset 不需 scale。Transformer 適合「看全景」的任務，VAE 是「每寸細節」的任務——工具跟任務要配對。
+</div>
+</section>
+
+<!-- ======================== Q5 ======================== -->
+<section class="card" id="q5">
+<h2><span class="qnum">Q5</span> Inductive bias 是什麼意思？</h2>
+
+<span class="question-tag">Q</span>
+<p>「data 少的時候 inductive bias 是救命稻草」這句到底什麼意思？</p>
+
+<span class="answer-tag">A</span>
+<h3>Inductive bias = 模型架構內建的假設</h3>
+<p>它決定了模型「什麼假設不用學就自帶」。</p>
+
+<h3>教小孩認貓的類比</h3>
+<div class="ascii">
+情境 A · CNN 版（內建強 inductive bias）
+──────────────────────────────────────
+先跟他說：「圖片有這些性質——
+  ① 相鄰像素關聯強
+  ② 貓長什麼樣跟位置無關（左邊/右邊都是貓）」
+
+給 100 張貓圖 → <span class="ok">快速學會</span>
+                 因為只需要學「貓的長相」，其他規則不用學
+
+情境 B · Transformer 版（無 inductive bias）
+──────────────────────────────────────
+什麼規則都不說：「這是一堆像素，自己看」
+
+給 100 張貓圖 → <span class="no">還在困惑</span>
+                 「左上跟右下有關嗎？」「轉一下還是同一個？」
+                 這些規則要自己從資料裡發現
+
+給 100,000,000 張圖 → <span class="ok">終於學會了</span>
+                       而且可能發現 CNN 內建規則以外的關聯
+</div>
+
+<h3>直覺公式</h3>
+<div class="ascii">
+   模型效能 ≈  inductive bias 幫忙的部分  +  資料訓練的部分
+                     ↑                            ↑
+                架構天生給的                從資料學到的
+
+CNN:         [==============][===========]      少量資料就堪用
+Transformer: [][==================]             要大量資料才堪用
+
+                                        資料多到某個門檻後 →
+                                        Transformer 反超 CNN
+                                        （不被錯誤假設限制）
+</div>
+
+<h3>為什麼 CNN 的假設「剛好對」？</h3>
+<ul>
+<li><b>Locality</b>：像素 (i,j) 跟 (i+1,j) 幾乎一定有關聯（都是同一物體的一部分）</li>
+<li><b>Translation equivariance</b>：貓移到右上角還是貓</li>
+</ul>
+<p>這兩個假設在圖像重建上<b>幾乎永遠成立</b>——CNN 相當於「用架構直接埋了兩個正確答案」，不用花 data 驗證。</p>
+
+<h3>為什麼 LLM 用 Transformer 沒事？</h3>
+<p>因為 LLM 資料是<b>幾兆 tokens</b>，早過門檻。而且語言的關聯結構<b>不是 locality</b>——<code>"The cat that I saw yesterday was cute"</code> 中 <code>was</code> 和 <code>cat</code> 隔 5 個字但語法相關——CNN 那種 locality 假設反而是錯的。</p>
+
+<div class="tldr">
+<b>面試短答：</b>Inductive bias = 架構內建的正確假設，data 少的時候是救命稻草。CNN 埋了兩個對圖像剛好對的假設（locality + 位置無關），所以少量資料就訓好。Transformer 沒埋任何假設，要靠海量資料自己發現規律。<b>Data 少 → 幫忙埋假設；data 多 → 反而別埋（免得限制模型）</b>。
+</div>
+</section>
+
+<!-- ======================== Q6 ======================== -->
+<section class="card" id="q6">
+<h2><span class="qnum">Q6</span> CV attention vs LLM attention 差別？</h2>
+
+<span class="question-tag">Q</span>
+<p>DiT / ViT / VAE 裡的 attention 跟 GPT/BERT 的 attention 有啥不同？</p>
+
+<span class="answer-tag">A</span>
+<h3>數學公式完全一樣</h3>
+<div class="math">Attention(Q, K, V) = softmax(QKᵀ / √d) · V</div>
+<p>Multi-head、softmax、scale by √d，全部一樣。差別在<b>「怎麼用」</b>。</p>
+
+<h3>五個層面的差別</h3>
+<table>
+<thead><tr><th>面向</th><th>LLM (GPT)</th><th>Vision (ViT / DiT / VAE)</th></tr></thead>
+<tbody>
+<tr><td>Token 是什麼</td><td>一個字 / subword</td><td>一個 patch (例如 16×16 pixels)</td></tr>
+<tr><td>Token 序列</td><td><b>1D</b>（本來就是序列）</td><td><b>2D 攤成 1D</b>（本來是網格）</td></tr>
+<tr><td>Causal mask</td><td>✅ 有（只能看過去）</td><td>❌ 無（雙向都能看）</td></tr>
+<tr><td>Position embedding</td><td>RoPE / ALiBi (相對位置)</td><td>Learned / 2D sin-cos (絕對位置)</td></tr>
+<tr><td>Context 長度</td><td>8K ~ 1M tokens</td><td>~1000 tokens (64×64 patches)</td></tr>
+<tr><td>成本瓶頸</td><td>主要瓶頸（context 長）</td><td>通常不是（tokens 少）</td></tr>
+<tr><td>主要功能</td><td>生成 next token</td><td>特徵增強（不生成）</td></tr>
+</tbody>
+</table>
+
+<h3>最實質的差別：Causal mask</h3>
+<div class="math">LLM:    attn = attn.masked_fill(causal_mask, -inf)  # 單向</div>
+<div class="math">CV:     attn = softmax(qk / √d) @ v                # 雙向，無 mask</div>
+
+<h3>次要但重要：Position embedding</h3>
+<p>CV 需要告訴模型「這是第幾行第幾列」——LLM 用 1D RoPE 直接套會弄丟空間資訊。所以 CV 用 2D sin-cos 或 learnable pos embed。</p>
+
+<h3>SD VAE 的 attention 實例</h3>
+<div class="math">class AttentionBlock:</div>
+<div class="math">    to_q, to_k, to_v = 1×1 Conv2d  ← 不是 Linear</div>
+<div class="math">    forward(x [B,C,H,W]):</div>
+<div class="math">        h = GroupNorm(x)</div>
+<div class="math">        q, k, v = to_qkv(h).reshape(B, C, H*W).transpose(1, 2)</div>
+<div class="math">        attn = softmax(qk/√d) @ v   # 無 mask, 無 pos embed</div>
+<div class="math">        return x + proj_out(attn.reshape 回 2D)  # 有 residual</div>
+
+<div class="tldr">
+<b>面試短答：</b>Attention 的核心公式 <code>softmax(QK/√d)V</code> 跟平台無關。差別在應用層：LLM 有 causal mask、tokens 是 1D、context 長要 FlashAttention；CV 無 mask、tokens 是 2D 攤成 1D、tokens 少沒這問題。<b>Attention 是通用工具，不同任務用不同「配件」搭配</b>。
+</div>
+</section>
+
+<!-- ======================== Q7 ======================== -->
+<section class="card" id="q7">
+<h2><span class="qnum">Q7</span> VAE 的 attention 為什麼不算 Transformer？</h2>
+
+<span class="question-tag">Q</span>
+<p>既然 VAE 也有 attention，為什麼還叫它 CNN 不叫 Transformer？</p>
+
+<span class="answer-tag">A</span>
+<h3>因為缺了 MLP 這半個 sub-block</h3>
+<div class="ascii">
+真正的 Transformer Block
+─────────────────────────────────────
+        x
+        ├─ LN → Self-Attention ──┐
+        │                        + ── (residual)
+        └────────────────────────┘
+        │
+        ├─ LN → MLP ─────────────┐
+        │      (Linear-GELU-     + ── (residual)
+        │       Linear)          │
+        └────────────────────────┘
+
+VAE AttentionBlock (只有半塊)
+─────────────────────────────────────
+        x
+        ├─ GN → Self-Attention ──┐
+        │                        + ── (residual)
+        └────────────────────────┘
+
+        <span class="no">沒有 MLP sub-block!</span>
+        <span class="no">加工的活由外面的 ResnetBlock (Conv) 做</span>
+</div>
+
+<h3>還要修正一個誤解：VAE 是「flatten」不是「patchify」</h3>
+<table>
+<thead><tr><th></th><th>DiT patchify</th><th>VAE flatten</th></tr></thead>
+<tbody>
+<tr><td>方法</td><td>Conv2d(k=P, s=P)</td><td>純 reshape</td></tr>
+<tr><td>是否分組合併</td><td>✅ P×P pixel 合成 1 個 token</td><td>❌ 每個 pixel 直接當 token</td></tr>
+<tr><td>Token 定義</td><td>P×P·C 個數字 → D 維 token</td><td>Feature map 上一個空間位置 = 一個 token</td></tr>
+</tbody>
+</table>
+
+<h3>完整對比</h3>
+<table>
+<thead><tr><th>維度</th><th>VAE AttentionBlock</th><th>Transformer Block (DiT/ViT)</th></tr></thead>
+<tbody>
+<tr><td>Self-attention</td><td>✅ 有</td><td>✅ 有</td></tr>
+<tr><td>MLP</td><td>❌ <b>沒有</b> ← 關鍵</td><td>✅ Linear-GELU-Linear</td></tr>
+<tr><td>Residual</td><td>✅ 有</td><td>✅ 有</td></tr>
+<tr><td>Norm 類型</td><td>GroupNorm</td><td>LayerNorm</td></tr>
+<tr><td>QKV projection</td><td>1×1 Conv2d</td><td>Linear</td></tr>
+<tr><td>Position embedding</td><td>無（依 conv 上下文）</td><td>有（learned / sin-cos / RoPE）</td></tr>
+<tr><td>網路裡用幾次</td><td>1~2 次（最低解析度）</td><td>每一層都用</td></tr>
+<tr><td>角色</td><td>特徵增強（佐料）</td><td>Backbone 本身（主菜）</td></tr>
+</tbody>
+</table>
+
+<h3>誰算 Transformer？</h3>
+<div class="ascii">
+                    Backbone 是什麼？          叫 Transformer 嗎？
+────────────────────────────────────────────────────────────
+VAE (SD/SDXL)       Conv 為主, 1-2 個 attn      <span class="no">❌ Conv 網路</span>
+                    block 當佐料
+
+ViT / DiT           純 patchify + N 個完整      <span class="ok">✅ Transformer</span>
+                    attn+MLP block
+
+U-Net (SD 1.5)      Conv 為主, 中段有           <span class="no">❌ 是 U-Net</span>
+                    spatial attention           (with attention)
+
+MMDiT (SD3, Flux)   純 Transformer block        <span class="ok">✅ 完整 Transformer</span>
+</div>
+
+<div class="tldr">
+<b>面試短答：</b>Attention ≠ Transformer。Transformer 是「attention + MLP + norm + residual 這個完整組合連續堆疊」，缺 MLP 就只是「一個 attention block」不是「一個 Transformer block」。VAE 的 attention 是<b>配菜</b>（沒 MLP、只用 1-2 次、backbone 是 conv），DiT 的 attention 是<b>主菜</b>（完整 block、每層都有、backbone 本身）。
+</div>
+</section>
+
+<!-- ======================== Q8 ======================== -->
+<section class="card" id="q8">
+<h2><span class="qnum">Q8</span> Transformer 用 LN，為什麼 VAE 用 GN？</h2>
+
+<span class="question-tag">Q</span>
+<p>兩個都是 batch-independent 的正規化，為什麼分成兩個世界？</p>
+
+<span class="answer-tag">A</span>
+<h3>選 norm 的原則：跟著資料的自然單元走</h3>
+<table>
+<thead><tr><th>領域</th><th>Input shape</th><th>自然單元</th><th>對應 norm</th></tr></thead>
+<tbody>
+<tr><td>Transformer</td><td><code>[B, N, D]</code></td><td>一個 token 的 D 維向量</td><td><b>LayerNorm</b>（每 token 內部拉平均）</td></tr>
+<tr><td>CNN</td><td><code>[B, C, H, W]</code></td><td>一個 channel 的 feature map</td><td><b>GroupNorm</b>（一組 channels 內部拉平均）</td></tr>
+</tbody>
+</table>
+
+<h3>可視化：「哪些數字被拉來一起算 mean/var」</h3>
+<div class="ascii">
+CNN 的 input [B=2, C=6, H=W=4]:
+
+BatchNorm  「同一個 channel 跨 batch 拉平均」
+   ┌────── channel 0 ──────┐    ┌── channel 1 ──┐
+   │ sample 0 (H×W = 16)   │    │ ...           │
+   │ sample 1 (H×W = 16)   │    │               │
+   │ = 32 個數字 → 一組 stats│
+   └───────────────────────┘
+   <span class="no">⚠️ batch 小的時候統計不穩</span>
+
+LayerNorm (naive)  「一個 sample 的所有 (C,H,W) 拉平均」
+   sample 0: 全部 6×4×4 = 96 個數字 → 一組 stats
+   sample 1: 全部 96 個數字 → 一組 stats
+   <span class="no">⚠️ 6 個 channel 被混在一起,破壞 channel 獨立性</span>
+
+<span class="ok">GroupNorm (G=2)  「一個 sample 的一組 channels 拉平均」</span>
+   sample 0, channels [0,1,2]: 3×4×4 = 48 個數字 → 一組 stats
+   sample 0, channels [3,4,5]: 48 個數字         → 一組 stats
+   sample 1, channels [0,1,2]: 48 個數字         → 一組 stats
+   sample 1, channels [3,4,5]: 48 個數字         → 一組 stats
+   <span class="ok">✅ batch 獨立 + channels 分組保留獨立性</span>
+</div>
+
+<h3>為什麼 CNN 不直接用 LayerNorm？</h3>
+<p>因為 CNN 每個 channel 學到不同東西：</p>
+<ul>
+<li>channel 0: 邊緣偵測 / channel 1: 紅色 / channel 2: 藍色 / channel 3: 草紋理...</li>
+</ul>
+<p>如果 LN 把所有 channels 混一起算 stats，等於「用邊緣強度的統計去正規化紅色 channel」→ 錯亂。GN 是折衷：不像 BN 依賴 batch，也不像 LN 把所有 channel 混在一起。</p>
+
+<h3>四種 norm 選擇 flowchart</h3>
+<div class="ascii">
+Transformer / 序列模型 ────────▶  LayerNorm
+
+CNN + batch 夠大 (≥ 32) ─────▶  BatchNorm
+                                (經典穩定)
+
+CNN + batch 小或需 batch=1 ──▶  GroupNorm  ← 現代 CNN 預設
+                                (Diffusion VAE 用這個)
+
+Style transfer / GAN ────────▶  InstanceNorm
+</div>
+
+<h3>現代趨勢：兩者在趨同</h3>
+<p><b>ConvNeXt</b> (2022) 這種新 CNN 直接用 LayerNorm——把 <code>[B,C,H,W]</code> permute 到 <code>[B,H,W,C]</code>，LN 只作用在最後的 C 維。跟 Transformer 的 LN 其實是<b>同一件事</b>——只是把 H×W 個空間位置當 tokens。SD VAE 用 GN 是<b>歷史包袱</b>（LDM 是 2022 產物，繼承 CV 傳統寫法）。</p>
+
+<div class="tldr">
+<b>面試短答：</b>兩者背後動機一樣（batch-independent + 保留該保留的獨立性），差別在「該保留啥」——Transformer 該保留 tokens 的獨立性（用 LN），CNN 該保留 channels 的獨立性（用 GN）。<b>VAE 用 GN 是 CV 界 2018 之後的慣例</b>，不是有多深的技術原因，純粹沿用。
+</div>
+</section>
+
+<!-- ======================== Q9 ======================== -->
+<section class="card" id="q9">
+<h2><span class="qnum">Q9</span> LN vs AdaLN 的 γ / β 形狀？</h2>
+
+<span class="question-tag">Q</span>
+<p>普通 LN 的 γ/β 是 [D] 全 batch 共用，AdaLN 的 shift/scale 是 [B, D] 每個 sample 不同——這樣對嗎？</p>
+
+<span class="answer-tag">A</span>
+<p><b>對，完全正確。</b>濃縮成一張表：</p>
+<table>
+<thead><tr><th></th><th>LayerNorm (Transformer)</th><th>AdaLN (DiT)</th></tr></thead>
+<tbody>
+<tr><td>γ, β 從哪來</td><td>直接 learn 的 <code>nn.Parameter</code></td><td>從 condition <code>c</code> 動態算出：<code>Linear(D → 6D)(c)</code></td></tr>
+<tr><td>形狀</td><td><code>[D]</code></td><td><code>[B, D]</code></td></tr>
+<tr><td>每個 sample 一樣嗎</td><td>✅ 一樣（全 batch 共用一組）</td><td>❌ 不一樣（每 sample 一組）</td></tr>
+<tr><td>每個 token 一樣嗎</td><td>✅ 一樣（廣播到 N 個 token）</td><td>✅ 一樣（廣播到 N 個 token）</td></tr>
+<tr><td>訓練後會變嗎</td><td>❌ 固定</td><td>✅ 隨每次 forward 的 <code>c</code> 改變</td></tr>
+</tbody>
+</table>
+
+<h3>關鍵補充：兩者「per-token 都是相同」的</h3>
+<div class="ascii">
+LayerNorm:  γ [D]       → 廣播為 [1, 1, D] → 跟 x [B, N, D] 相乘
+                                              每個 (b, n) 位置用同一組 γ
+
+AdaLN:      scale [B,D] → 廣播為 [B, 1, D] → 跟 x [B, N, D] 相乘
+                                              每個 (b, n) 位置用同一組 scale
+                                              <span class="hi">但不同 b 之間 scale 不同</span>
+</div>
+<p><b>AdaLN 是 per-sample 適應性，不是 per-token 適應性</b>——per-token 的差異化那是 attention 的活。</p>
+
+<h3>Code 對照</h3>
+<div class="math">// Transformer LayerNorm (帶 affine)</div>
+<div class="math">self.norm = nn.LayerNorm(dim)                # γ, β 是 [D] Parameter</div>
+<div class="math">x = self.norm(x)                              # normalize + affine 一次搞定</div>
+<div class="math"> </div>
+<div class="math">// DiT AdaLN 版</div>
+<div class="math">self.norm = nn.LayerNorm(dim, elementwise_affine=False)  # 關掉內建 γ/β</div>
+<div class="math">self.adaLN = nn.Sequential(nn.SiLU(), nn.Linear(D, 6*D))</div>
+<div class="math"> </div>
+<div class="math">// forward:</div>
+<div class="math">shift, scale, gate, ... = self.adaLN(c).chunk(6, dim=-1)  # [B, D]</div>
+<div class="math">x_normed = self.norm(x)                                    # Step 1: normalize</div>
+<div class="math">x = x_normed * (1 + scale[:, None, :]) + shift[:, None, :] # Step 2: 動態 affine</div>
+
+<div class="tldr">
+<b>面試短答：</b>LayerNorm 是「全 batch 共用一組固定 [D] 的 γ/β」，AdaLN 是「每個 sample 一組動態 [B, D] 的 shift/scale」。兩者都廣播到 N 個 token（per-sample 差異化，不是 per-token）。這是 DiT 把 conditioning 塞進 norm 層的核心手法。
+</div>
+</section>
+
+<!-- ======================== Q10 ======================== -->
+<section class="card" id="q10">
+<h2><span class="qnum">Q10</span> BN / LN / GN 都是訓完固定？</h2>
+
+<span class="question-tag">Q</span>
+<p>「LayerNorm 訓完固定，每次 forward 現算」這句話怎麼理解？γ, β 到底怎麼運作？</p>
+
+<span class="answer-tag">A</span>
+<h3>先澄清：γ/β 跟 mean/var 是<b>完全不同</b>的東西</h3>
+<div class="warn">
+<b>常見混淆</b>：「訓練的時候把平均的 γ/β 記下來之後用」——這句話對 <b>BN 的 mean/var</b> 是對的，但 γ/β 本身<b>不是任何東西的平均</b>，是像 <code>Linear.weight</code> 那樣 backprop 學出來的參數。
+</div>
+
+<h3>LayerNorm 的兩步驟</h3>
+<div class="math">Step 1  normalize:  x_hat = (x − mean) / sqrt(var + eps)    ← 用 mean, var</div>
+<div class="math">Step 2  affine:     y     = γ · x_hat + β                    ← 用 γ, β</div>
+
+<table>
+<thead><tr><th></th><th>mean, var</th><th>γ, β</th></tr></thead>
+<tbody>
+<tr><td>從哪來</td><td>每次 forward 從當前 input <b>現算</b></td><td>訓練時 <b>backprop 學出來</b>（像 Linear.weight）</td></tr>
+<tr><td>是 nn.Parameter 嗎</td><td>❌ 不是</td><td>✅ 是</td></tr>
+<tr><td>訓完會存 checkpoint 嗎</td><td>❌ 不會，用完即丟</td><td>✅ 會</td></tr>
+<tr><td>推論時來源</td><td>從當前 input 重新算</td><td>直接讀訓練學到的固定值</td></tr>
+<tr><td>是「平均」嗎</td><td>✅ 是（跨當前 input 的 D 維算平均）</td><td>❌ <b>不是</b>，是學來的參數</td></tr>
+</tbody>
+</table>
+
+<h3>三種 norm 的「固定 vs 動態」全景</h3>
+<table>
+<thead><tr><th>Norm</th><th>γ, β</th><th>Mean / Var</th><th>train/eval 行為</th></tr></thead>
+<tbody>
+<tr><td><b>BatchNorm</b></td><td>訓完固定</td><td>⚠️ <b>兩套</b>：訓練時算 batch 統計，同時更新 <code>running_mean/var</code>；推論時用 running</td><td>❌ 不同</td></tr>
+<tr><td><b>LayerNorm</b></td><td>訓完固定</td><td>✅ 每次現算</td><td>✅ 一致</td></tr>
+<tr><td><b>GroupNorm</b></td><td>訓完固定</td><td>✅ 每次現算</td><td>✅ 一致</td></tr>
+</tbody>
+</table>
+
+<h3>Code 對照 · state_dict 有什麼</h3>
+<div class="math">// BatchNorm</div>
+<div class="math">['weight', 'bias', 'running_mean', 'running_var', 'num_batches_tracked']</div>
+<div class="math">                    ↑ buffer, 訓練累積, eval 用</div>
+<div class="math"> </div>
+<div class="math">// LayerNorm / GroupNorm</div>
+<div class="math">['weight', 'bias']    ← 就這樣, 沒有 running stats</div>
+
+<h3>那 AdaLN 更特別</h3>
+<div class="ascii">
+最固定 ──────────────────────────────────▶ 最動態
+
+GN / LN < BN(eval) < BN(train) < <span class="hi">AdaLN</span>
+                     ↑              ↑
+              batch 統計會變    每個 sample 不同 (每次 forward 重算)
+</div>
+<p>AdaLN <b>連 γ, β 都不是固定的</b>——是 <code>Linear(c)</code> 的輸出，每個 sample 不同、每次 forward 都算一次。<b>動態性是 AdaLN 的核心賣點</b>。</p>
+
+<h3>常見踩雷</h3>
+<div class="warn">
+<b>忘了 <code>model.eval()</code></b>：BN 訓練時效果很好，推論時效果爛掉——因為還在用 batch 統計而不是 running。<b>LN/GN 沒這個問題</b>，這也是為什麼現代架構（Transformer、Diffusion）都改用它們。
+</div>
+
+<div class="tldr">
+<b>面試短答：</b>γ, β <b>三個都是訓完固定</b>，透過 backprop 學。BN 特殊在多一組 <code>running_mean/var</code>（buffer 不是 parameter，訓練累積 eval 用），這也是 BN 有 train/eval 差異的原因。LN/GN 沒有這東西，行為永遠一致。<b>AdaLN 更進一步</b>連 γ, β 都不再靜態——是 <code>Linear(c)</code> 的輸出，每次 forward 都算。
+</div>
+</section>
+
+<!-- ======================== Cheat Sheet ======================== -->
+<section class="card" id="cheat">
+<h2>🃏 一頁 Cheat Sheet</h2>
+
+<h3>核心公式 5 條</h3>
+<div class="math">Reparameterize:    z = μ + exp(0.5·logvar) · ε,    ε ~ N(0, I)</div>
+<div class="math">KL (physical):     KL = 0.5·(μ² + σ² − 1 − log σ²)</div>
+<div class="math">KL (code):         kl = −0.5·(1 + logvar − μ² − exp(logvar))</div>
+<div class="math">Modulate (AdaLN):  y = LN(x) · (1 + scale) + shift</div>
+<div class="math">Attention:         out = softmax(QKᵀ / √d) · V</div>
+
+<h3>Modern VAE 五個關鍵</h3>
+<ol>
+<li>Latent 是空間 tensor <code>[B, 4~16, H/8, W/8]</code>，不是向量</li>
+<li>ResNet Block + GroupNorm + SiLU</li>
+<li>Mid-block 有 self-attention</li>
+<li>Loss = LPIPS + PatchGAN + tiny KL (β=1e-6)</li>
+<li>推論 latent 要乘 <code>scaling_factor</code> (≈ 0.18215)</li>
+</ol>
+
+<h3>四種 Norm 記憶版</h3>
+<table>
+<thead><tr><th>Norm</th><th>拿誰一起算</th><th>Batch 依賴</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td>BN</td><td>同 channel 跨 batch</td><td>✅ 依賴</td><td>大 batch CNN</td></tr>
+<tr><td>LN</td><td>同 token 的所有 features</td><td>❌ 獨立</td><td>Transformer</td></tr>
+<tr><td>GN</td><td>同 sample 一組 channels</td><td>❌ 獨立</td><td>小 batch CNN、VAE</td></tr>
+<tr><td>AdaLN</td><td>LN (no affine) + 動態 shift/scale from c</td><td>❌ 獨立</td><td>DiT / Diffusion</td></tr>
+</tbody>
+</table>
+
+<h3>什麼算 Transformer？</h3>
+<p>骨架是「attention + MLP + norm + residual 這個完整組合連續堆疊」。有 attention 但沒 MLP → 只是「有 attention 的 CNN」（例如 SD VAE）。</p>
+
+<h3>Q/K/V 的 source 決定 attention 類型</h3>
+<ul>
+<li>Q, K, V 都從 x → <b>self-attention</b>（image tokens 互看）</li>
+<li>Q 從 x, K/V 從另一個 tensor → <b>cross-attention</b>（image 去問 text）</li>
+</ul>
+
+<h3>面試最容易踩雷的地方</h3>
+<div class="warn">
+<ul style="margin:0">
+<li>KL 公式漏掉一項：logvar 要出現<b>兩次</b>（一次直接 + 一次 exp），μ 只出現一次且是平方</li>
+<li>直接寫 <code>z = torch.normal(mu, sigma)</code>：切斷梯度</li>
+<li>用 <code>nn.LayerNorm(dim)</code> 卻期待 AdaLN 效果：忘了關 <code>elementwise_affine=False</code></li>
+<li>BN 推論忘 <code>model.eval()</code>：仍用 batch 統計</li>
+<li>VAE 訓 DiT 忘 freeze：<code>vae.requires_grad_(False)</code></li>
+<li>VAE latent 忘乘 <code>scaling_factor</code>：diffusion 雜訊 schedule 就對不上</li>
+</ul>
+</div>
+
+</section>
+
+</div>
+</body>
+</html>

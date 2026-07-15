@@ -272,6 +272,84 @@ th { background:#f1f5f9; }
 </section>
 
 <section class="card">
+<h2>3B. 真正的 VAE 訓練：LPIPS + GAN + KL (LDM / DiT 版本)</h2>
+<p>面試官如果追問「你會怎麼訓一個給 DiT 用的 VAE？」——答案不是上面那個 <code>MSE + KL</code> 的簡化版，是這個三合一 loss。MSE 訓出來的 VAE 會產生模糊圖，實務不用。</p>
+
+<div class="good">
+<b>Loss = 感知重建 + 對抗 + 極小 KL</b><br>
+<code>loss = LPIPS(x, x_rec) + λ_gan · (−D(x_rec)) + β · KL</code><br>
+其中 <code>β ≈ 1e-6</code>（不是 vanilla VAE 的 1.0！），<code>λ_gan ≈ 0.1</code>。
+</div>
+
+<div class="code-wrap">
+  <div class="code-title">PRODUCTION VAE LOSS (LDM / SD / DIT 都用這個)</div>
+  <pre><code class="highlight"><span class="k">def</span><span class="w"> </span><span class="nf">vae_loss_production</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">x_rec</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">logvar</span><span class="p">,</span>
+                        <span class="n">lpips_net</span><span class="p">,</span> <span class="n">discriminator</span><span class="p">,</span>
+                        <span class="n">lam_gan</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    lpips_net:     pretrained VGG-based, frozen (只是個 metric)</span>
+<span class="sd">    discriminator: PatchGAN, 另外交替訓 (跟 GAN 一樣)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="c1"># 1. Perceptual loss — 代替 MSE, 保留高頻細節</span>
+    <span class="n">l_lpips</span> <span class="o">=</span> <span class="n">lpips_net</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">x_rec</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+    <span class="c1"># 2. Adversarial loss — 讓 x_rec 騙過 D</span>
+    <span class="n">l_gan</span> <span class="o">=</span> <span class="o">-</span><span class="n">discriminator</span><span class="p">(</span><span class="n">x_rec</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+    <span class="c1"># 3. KL divergence — β 極小, 避免壓壞重建品質</span>
+    <span class="n">l_kl</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">logvar</span> <span class="o">-</span> <span class="n">mu</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="o">-</span> <span class="n">logvar</span><span class="o">.</span><span class="n">exp</span><span class="p">())</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+    <span class="k">return</span> <span class="n">l_lpips</span> <span class="o">+</span> <span class="n">lam_gan</span> <span class="o">*</span> <span class="n">l_gan</span> <span class="o">+</span> <span class="n">beta</span> <span class="o">*</span> <span class="n">l_kl</span>
+</code></pre>
+</div>
+
+<h3>面試容易被追問的細節</h3>
+<ul>
+<li><b>LPIPS 不是自己刻的，是 pretrained VGG / AlexNet</b>——把 <code>x</code> 和 <code>x_rec</code> 都丟進<b>已經訓好的</b> VGG，比較深層 feature 的距離。VGG 本身 <code>requires_grad=False</code>，只當 metric 用。<b>LPIPS = Learned Perceptual Image Patch Similarity</b>（Zhang et al., 2018）。</li>
+<li><b>Discriminator 是一個獨立的 network，要交替訓</b>：通常用 PatchGAN（不是判斷整張圖真假，是每個 patch 判斷）。訓法跟 GAN 一樣：一個 optimizer 更新 VAE、另一個更新 D。這是 VAE 訓練最麻煩的環節。</li>
+<li><b>為什麼 β = 1e-6 這麼小</b>：LDM 論文的 β 是 <code>1e-6</code>，不是 vanilla VAE 的 1.0。KL 太強會嚴重犧牲重建。副作用：latent 只是<b>「大致像」</b> N(0, I)，不是嚴格的——所以需要 scaling factor 修正（見下）。</li>
+<li><b>Scaling factor 0.18215</b>：訓完後量測 SD VAE 的 latent std ≈ 5.5。Diffusion 拿來用時要 <code>z = encode(x) * 0.18215</code>（≈ 1/5.5），把 std 拉回 1 才適合 diffusion 的雜訊 schedule。<code>vae.config.scaling_factor</code> 存的就是這個常數。</li>
+<li><b>diffusers 的 class 叫 <code>AutoencoderKL</code></b>：<code>from diffusers import AutoencoderKL</code>——名字裡的「KL」明確點出它是 KL 正規化的 VAE，跟 VQ-VAE 區隔。SD / DiT 實際載的就是這個 class。</li>
+<li><b>兩階段 warmup</b>：實務上先<b>只用 LPIPS + KL</b> 訓一段（讓 VAE 先會重建），再把 GAN loss 加進來。避免 D 一開始太強把 VAE 帶偏。LDM 論文寫大約 50k steps 後才加 GAN。</li>
+<li><b>Loss weights 是硬 tune 出來的</b>：<code>λ_gan</code>、<code>β</code> 都是 grid search 出來的，沒有原理性推導。這也是「訓 VAE 難」的一部分——loss 多、weights 相關、對超參數敏感。</li>
+<li><b>"VAE" 這個名字其實有點誇張</b>：因為 β 只有 1e-6，KL 正規化極弱，這東西<b>幾乎就是一個 AE + 微量高斯正規化</b>。真正的 VAE 論文 (Kingma 2013) β = 1，這裡是「借 VAE 的殼、行 AE 之實」。事實上 2024 之後的新模型 (MAR、Cosmos) 直接改叫 "AE" 不再假裝是 VAE。</li>
+</ul>
+
+<h3>那為什麼還留著微小 KL？不直接改成純 AE？</h3>
+<p>因為 β=1e-6 雖然對 loss 幾乎沒貢獻，但這個「幾乎免費的保險」有三個實際好處：</p>
+
+<table>
+<thead>
+<tr><th>好處</th><th>說明</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><b>① 防止 latent 值極端爆炸</b></td>
+<td>沒有任何正規化的話，某些 pixel 位置的 latent 值可能飆到 1000+。有一點 KL 至少把整體限制在合理範圍。</td>
+</tr>
+<tr>
+<td><b>② 提供訓練時的雜訊</b></td>
+<td>訓練時 <code>z = mu + σ·ε</code> 是採樣的（推論才用 mu），這個 σ 提供一點雜訊，像 dropout 一樣防過擬合。純 AE 沒有這種天然雜訊。</td>
+</tr>
+<tr>
+<td><b>③ 讓 latent std 不會離譜</b></td>
+<td>雖然不會嚴格是 1（所以才需要 <code>scaling_factor</code>），但至少不會差 10 個數量級。<code>scaling_factor</code> 才能只用一個常數搞定，不用做 per-channel 正規化。</td>
+</tr>
+</tbody>
+</table>
+
+<div class="note" style="background:#eff6ff;border-color:#bfdbfe">
+<b>結論：</b>β=1e-6 幾乎不影響 loss，但拿到<b>「三個免費保險」</b>。所以即使 KL 幾乎沒用，也沒理由拿掉。<br>
+拿掉 → 純 AE (MAR、Cosmos 就是這樣)，也可以，只是要另外處理極端值和 latent scale。
+</div>
+
+<div class="note">
+<b>面試短答：</b>「我不會用 MSE，因為 MSE 訓出來的 VAE 產生模糊圖。實務上 (LDM / SD / DiT) 是 <b>LPIPS (pretrained VGG) 做感知重建</b> + <b>PatchGAN discriminator 加對抗損失</b> + <b>極小的 KL (β ≈ 1e-6)</b>，三合一。這就是 <code>diffusers.AutoencoderKL</code> 用的訓法，訓完 <code>vae.requires_grad_(False)</code> 讓 DiT 拿去用。」
+</div>
+
+</section>
+
+<section class="card">
 <h2>4. Inference</h2>
 <p><b>Reconstruction:</b> encode image, use <code>mu</code>, decode. <b>Generation:</b> sample <code>z ~ N(0,I)</code>, decode.</p>
 

@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transformer Attention 面試複習筆記</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --text: #172033;
+      --muted: #5f6b7a;
+      --line: #dfe5ee;
+      --accent: #315efb;
+      --accent-soft: #edf2ff;
+      --green: #13795b;
+      --green-soft: #eaf8f2;
+      --orange: #9a5b00;
+      --orange-soft: #fff5df;
+      --red: #a23b3b;
+      --red-soft: #fff0f0;
+      --code: #101827;
+      --shadow: 0 8px 28px rgba(30, 42, 70, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC",
+        "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.72;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: #111827;
+      color: white;
+      padding: 28px 22px;
+    }
+
+    aside h1 {
+      font-size: 21px;
+      line-height: 1.35;
+      margin: 0 0 8px;
+    }
+
+    aside p {
+      color: #aeb8c8;
+      font-size: 13px;
+      margin: 0 0 24px;
+    }
+
+    nav a {
+      display: block;
+      color: #d5dbea;
+      text-decoration: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin: 3px 0;
+      font-size: 14px;
+    }
+
+    nav a:hover {
+      background: rgba(255,255,255,0.08);
+      color: white;
+    }
+
+    main {
+      width: min(1100px, 100%);
+      padding: 44px 46px 80px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #18284f 0%, #315efb 100%);
+      color: white;
+      border-radius: 22px;
+      padding: 34px 36px;
+      box-shadow: var(--shadow);
+      margin-bottom: 28px;
+    }
+
+    .hero h2 {
+      font-size: 32px;
+      margin: 0 0 8px;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0;
+      color: #e2e8ff;
+      max-width: 820px;
+    }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 28px 30px;
+      margin: 22px 0;
+      box-shadow: var(--shadow);
+    }
+
+    h2 {
+      margin-top: 0;
+      font-size: 26px;
+      line-height: 1.3;
+    }
+
+    h3 {
+      margin-top: 30px;
+      font-size: 20px;
+      line-height: 1.35;
+    }
+
+    h4 {
+      margin-top: 22px;
+      font-size: 16px;
+    }
+
+    p { margin: 10px 0; }
+    ul, ol { padding-left: 24px; }
+
+    .formula {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    .answer {
+      background: var(--accent-soft);
+      border-left: 5px solid var(--accent);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+
+    .answer strong {
+      color: #2046cc;
+    }
+
+    .intuition {
+      background: var(--green-soft);
+      border-left: 5px solid var(--green);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+
+    .warning {
+      background: var(--orange-soft);
+      border-left: 5px solid #d98b00;
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+
+    .pitfall {
+      background: var(--red-soft);
+      border-left: 5px solid var(--red);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 16px 0;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      background: #fbfcfe;
+    }
+
+    .card h4 {
+      margin-top: 0;
+      margin-bottom: 8px;
+    }
+
+    .diagram {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      background: var(--code);
+      color: #e7ecf4;
+      border-radius: 12px;
+      padding: 18px;
+      overflow-x: auto;
+      line-height: 1.55;
+      white-space: pre;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #2544a8;
+      background: #e7edff;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      padding: 11px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f2f5fa;
+    }
+
+    details {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 13px 15px;
+      margin: 10px 0;
+      background: #fbfcfe;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    code {
+      background: #edf1f7;
+      border-radius: 6px;
+      padding: 2px 5px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 0.93em;
+    }
+
+    footer {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 26px;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .layout { display: block; }
+      aside {
+        position: relative;
+        height: auto;
+      }
+      main {
+        padding: 24px 16px 50px;
+      }
+      .grid { grid-template-columns: 1fr; }
+      .hero { padding: 26px 22px; }
+      section { padding: 22px 20px; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <aside>
+    <h1>Transformer 面試筆記</h1>
+    <p>Attention、Scaled Dot-Product、RoPE、Pre-Norm / Post-Norm、LayerNorm / RMSNorm</p>
+
+    <nav>
+      <a href="#framework">面試答題框架</a>
+      <a href="#attention">1. Attention</a>
+      <a href="#scaling">2. 為什麼除以 √dₕ</a>
+      <a href="#variance">3. Variance 完整推導</a>
+      <a href="#position">4. 為什麼需要位置資訊</a>
+      <a href="#rope">5. RoPE</a>
+      <a href="#norm">6. Pre-Norm vs Post-Norm</a>
+      <a href="#rmsnorm">7. LayerNorm vs RMSNorm</a>
+      <a href="#followups">8. 常見追問</a>
+      <a href="#quick">9. 30 秒回答總表</a>
+      <a href="#quiz">10. 自我檢測</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <h2>Transformer Attention 面試複習筆記</h2>
+      <p>
+        目標不是背答案，而是能用「問題 → 直覺 → 公式 → 工程影響」的順序，
+        在 30 秒內回答核心，並在追問時自然展開。
+      </p>
+    </div>
+
+    <section id="framework">
+      <h2>面試答題框架</h2>
+      <div class="grid">
+        <div class="card">
+          <h4>第一層：先講它解決什麼問題</h4>
+          <p>例如 RoPE 解決的是 Transformer 本身沒有順序概念，而不是先背旋轉矩陣。</p>
+        </div>
+        <div class="card">
+          <h4>第二層：給直覺</h4>
+          <p>例如 Attention 是「根據內容動態決定從其他 token 讀多少資訊」。</p>
+        </div>
+        <div class="card">
+          <h4>第三層：補公式</h4>
+          <p>只有當面試官追問時，再展開 variance、rotation 或 gradient path。</p>
+        </div>
+        <div class="card">
+          <h4>第四層：說工程影響</h4>
+          <p>例如除以 √dₕ 能避免 softmax 過早飽和，讓梯度更穩定。</p>
+        </div>
+      </div>
+
+      <div class="answer">
+        <strong>推薦語氣：</strong>
+        先用一句話回答核心，再說「More precisely...」補推導，會比一開始就塞滿公式自然很多。
+      </div>
+    </section>
+
+    <section id="attention">
+      <h2>1. Attention 是什麼？</h2>
+
+      <div class="formula">Q = XW_Q
+K = XW_K
+V = XW_V
+
+Attention(Q, K, V)
+= softmax((QKᵀ / √dₕ) + M)V</div>
+
+      <div class="answer">
+        <strong>30 秒面試回答：</strong><br />
+        Attention is content-dependent information aggregation.
+        Each token uses its query to decide what information it wants,
+        compares that query against the keys of other tokens,
+        and then forms a weighted sum of their values.
+      </div>
+
+      <h3>Q、K、V 的直覺</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>符號</th>
+            <th>直覺</th>
+            <th>角色</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Query</td>
+            <td>我現在想找什麼？</td>
+            <td>描述目前 token 的檢索需求</td>
+          </tr>
+          <tr>
+            <td>Key</td>
+            <td>我可以被怎樣找到？</td>
+            <td>描述每個 token 的匹配索引</td>
+          </tr>
+          <tr>
+            <td>Value</td>
+            <td>真的要被取回的內容是什麼？</td>
+            <td>被加權聚合的資訊</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="intuition">
+        <strong>核心：</strong>
+        Attention 不是固定平均所有 token，而是每個 token 根據自己的 query，
+        動態決定要從其他位置讀多少資訊。
+      </div>
+
+      <h3>為什麼 Q、K、V 不共用？</h3>
+      <p>
+        「拿什麼來匹配」和「最後讀取什麼內容」不一定相同。
+        Query / Key 可以專注在檢索條件，Value 可以專注在真正傳遞的語義。
+      </p>
+
+      <h3>為什麼 Multi-Head Attention 有用？</h3>
+      <p>
+        不同 head 可以在不同 representation subspace 中學不同關係，
+        例如局部關係、長距離 reference、語法依賴、不同 modality 對齊。
+      </p>
+
+      <div class="formula">dₕ = d_model / number_of_heads</div>
+    </section>
+
+    <section id="scaling">
+      <h2>2. 為什麼要除以 √dₕ？</h2>
+
+      <div class="answer">
+        <strong>30 秒面試回答：</strong><br />
+        Assuming the components of q and k are approximately independent,
+        zero-mean, and unit-variance, the variance of their dot product grows
+        linearly with the head dimension dₕ. Therefore its standard deviation
+        grows as √dₕ. Dividing by √dₕ keeps the attention logits at roughly
+        unit scale, preventing softmax saturation and stabilizing gradients.
+      </div>
+
+      <div class="warning">
+        是除以 <strong>√dₕ</strong>，其中 dₕ 是每個 attention head 的維度，
+        不是 d_model，也不是 device。
+      </div>
+
+      <h3>核心公式</h3>
+      <div class="formula">qᵀk = Σᵢ qᵢkᵢ
+
+Var(qᵀk) ≈ dₕ
+Std(qᵀk) ≈ √dₕ</div>
+
+      <h3>工程直覺</h3>
+      <p>
+        如果 dₕ 很大，未縮放的 dot product 可能產生很大的 logits。
+        Softmax 對 logit 差距很敏感，很容易過早變成接近 one-hot。
+      </p>
+
+      <div class="formula">未縮放 logits: [8, 0, -8]
+softmax ≈ [0.9997, 0.0003, ~0]
+
+除以 √64 = 8 後:
+[1, 0, -1]
+softmax ≈ [0.665, 0.245, 0.090]</div>
+
+      <div class="intuition">
+        除以 √dₕ 不是讓 attention 變平均，而是讓 logit 的尺度維持在合理範圍，
+        避免 softmax 太早飽和。
+      </div>
+    </section>
+
+    <section id="variance">
+      <h2>3. Variance 完整推導</h2>
+
+      <p>假設：</p>
+      <ul>
+        <li>E[qᵢ] = E[kᵢ] = 0</li>
+        <li>Var(qᵢ) = Var(kᵢ) = 1</li>
+        <li>qᵢ 與 kᵢ 獨立</li>
+        <li>不同維度之間大致獨立或至少 covariance 很小</li>
+      </ul>
+
+      <h3>Step 1：先看單一乘積</h3>
+      <div class="formula">Xᵢ = qᵢkᵢ</div>
+
+      <h4>它的 mean</h4>
+      <div class="formula">E[Xᵢ]
+= E[qᵢkᵢ]
+= E[qᵢ]E[kᵢ]
+= 0</div>
+
+      <h4>它的 variance</h4>
+      <div class="formula">Var(Xᵢ)
+= E[Xᵢ²] - E[Xᵢ]²
+= E[qᵢ²kᵢ²]
+= E[qᵢ²]E[kᵢ²]</div>
+
+      <p>因為均值為 0、variance 為 1：</p>
+
+      <div class="formula">Var(qᵢ) = E[qᵢ²] - E[qᵢ]² = E[qᵢ²] = 1
+Var(kᵢ) = E[kᵢ²] - E[kᵢ]² = E[kᵢ²] = 1</div>
+
+      <p>因此：</p>
+
+      <div class="formula">Var(qᵢkᵢ) = 1 × 1 = 1</div>
+
+      <h3>Step 2：把 dₕ 項相加</h3>
+      <div class="formula">S = qᵀk = Σᵢ₌₁ᵈʰ Xᵢ</div>
+
+      <p>一般公式：</p>
+
+      <div class="formula">Var(Σᵢ Xᵢ)
+= Σᵢ Var(Xᵢ)
++ 2Σᵢ&lt;ⱼ Cov(Xᵢ, Xⱼ)</div>
+
+      <p>如果不同維度大致獨立，covariance 約為 0：</p>
+
+      <div class="formula">Var(S)
+≈ Σᵢ Var(Xᵢ)
+≈ 1 + 1 + ... + 1
+= dₕ</div>
+
+      <h3>Step 3：Standard deviation</h3>
+      <div class="formula">Std(S) = √Var(S) ≈ √dₕ</div>
+
+      <div class="pitfall">
+        <strong>常見誤解：</strong>
+        不是說 qᵀk 一定等於 √dₕ，而是它的典型波動尺度，也就是 standard deviation，
+        大約是 √dₕ。
+      </div>
+
+      <h3>Step 4：縮放後 variance 回到 1</h3>
+      <div class="formula">Z = (qᵀk) / √dₕ
+
+Var(Z)
+= (1 / dₕ) Var(qᵀk)
+≈ (1 / dₕ) × dₕ
+= 1</div>
+
+      <div class="small">
+        更精確地說，實際訓練中的各維度不會完全獨立，variance 也不會永遠正好是 1。
+        這是一個 initialization / scale analysis，用來說明為什麼 √dₕ 是合理縮放。
+      </div>
+    </section>
+
+    <section id="position">
+      <h2>4. 為什麼 Transformer 需要位置資訊？</h2>
+
+      <div class="answer">
+        <strong>30 秒面試回答：</strong><br />
+        Self-attention by itself is permutation equivariant.
+        If we permute the input tokens, the outputs are permuted in the same way.
+        Therefore the model has no inherent notion of token order,
+        so positional information must be injected explicitly.
+      </div>
+
+      <div class="intuition">
+        沒有位置資訊時，模型知道有哪些 token，但不知道誰在前、誰在後。
+      </div>
+
+      <div class="formula">"dog bites man"
+"man bites dog"</div>
+
+      <p>
+        這兩句使用相同 token，但詞序不同，語義完全不同。
+        因此 Transformer 必須額外引入位置。
+      </p>
+    </section>
+
+    <section id="rope">
+      <h2>5. 為什麼使用 RoPE？</h2>
+
+      <div class="answer">
+        <strong>30 秒面試回答：</strong><br />
+        RoPE rotates queries and keys using position-dependent angles.
+        Because the dot product between two rotated vectors depends on the
+        difference between their positions, relative positional information is
+        naturally built into the attention score. It also preserves vector norms
+        and works cleanly with autoregressive KV caching.
+      </div>
+
+      <h3>RoPE 在做什麼？</h3>
+      <p>
+        RoPE 將每兩個 hidden dimensions 看成一個 2D 向量，
+        根據 token position 旋轉不同角度。
+      </p>
+
+      <div class="formula">q′ₘ = Rₘ qₘ
+k′ₙ = Rₙ kₙ</div>
+
+      <h3>為什麼它自然表示相對位置？</h3>
+
+      <div class="formula">(q′ₘ)ᵀk′ₙ
+= qₘᵀ Rₘᵀ Rₙ kₙ
+= qₘᵀ Rₙ₋ₘ kₙ</div>
+
+      <p>
+        最後只依賴位置差 n − m，因此 attention score 直接感知相對距離。
+      </p>
+
+      <h3>2D rotation 形式</h3>
+      <div class="formula">[x′₂ᵢ    ]   [ cos(mθᵢ)  -sin(mθᵢ) ] [x₂ᵢ    ]
+[x′₂ᵢ₊₁ ] = [ sin(mθᵢ)   cos(mθᵢ) ] [x₂ᵢ₊₁ ]</div>
+
+      <h3>RoPE 優點</h3>
+      <ul>
+        <li>相對位置直接進入 QKᵀ attention score</li>
+        <li>Rotation 是正交變換，因此不改變向量 norm</li>
+        <li>不需要把位置 embedding 直接加到 content embedding</li>
+        <li>對 autoregressive decoding 與 KV cache 很自然</li>
+        <li>不同頻率可同時表示短距離與長距離關係</li>
+      </ul>
+
+      <h3>RoPE 的限制</h3>
+      <p>
+        RoPE 不代表可以無限 extrapolate。當 inference context 遠超過 training context，
+        模型可能遇到訓練時沒看過的 rotation phase pattern。
+      </p>
+
+      <p>
+        常見延伸方法包括 position interpolation、NTK-aware scaling、YaRN，
+        核心都是調整 rotation frequency，讓模型能延伸到更長 context。
+      </p>
+
+      <div class="pitfall">
+        不要只回答「RoPE 比 positional embedding 好」。
+        更好的回答是：它將相對位置結構直接注入 query-key dot product，
+        同時保留向量 norm。
+      </div>
+    </section>
+
+    <section id="norm">
+      <h2>6. Pre-Norm vs Post-Norm</h2>
+
+      <div class="grid">
+        <div class="card">
+          <h4>Post-Norm</h4>
+          <div class="formula">xₗ₊₁ = LN(xₗ + F(xₗ))</div>
+          <div class="diagram">x ──────────────┐
+│               +
+└─ F(x) ────────┘
+                │
+             LayerNorm</div>
+        </div>
+
+        <div class="card">
+          <h4>Pre-Norm</h4>
+          <div class="formula">xₗ₊₁ = xₗ + F(LN(xₗ))</div>
+          <div class="diagram">x ─────────────────┐
+│                    +
+└─ LayerNorm ─ F ────┘</div>
+        </div>
+      </div>
+
+      <h3>為什麼大型模型通常偏好 Pre-Norm？</h3>
+
+      <div class="answer">
+        <strong>30 秒面試回答：</strong><br />
+        Pre-Norm normalizes the input before the sublayer and leaves a clean
+        identity residual path. During backpropagation, gradients can flow
+        directly through this identity connection, which makes very deep
+        Transformers easier and more stable to optimize.
+      </div>
+
+      <div class="formula">xₗ₊₁ = xₗ + F(LN(xₗ))
+
+∂xₗ₊₁ / ∂xₗ
+= I + ∂F(LN(xₗ)) / ∂xₗ</div>
+
+      <p>
+        即使子層的 gradient 不理想，仍然有 identity term I，
+        因此 gradient 可以沿 residual path 直接傳遞。
+      </p>
+
+      <h3>Post-Norm 為什麼比較難訓練？</h3>
+      <p>
+        每跨一層，gradient 都要經過 LayerNorm 的 Jacobian，
+        沒有完全乾淨的 identity gradient highway。
+        模型越深，越依賴良好 initialization、learning-rate warmup 和 residual scaling。
+      </p>
+
+      <h3>Post-Norm 完全不好嗎？</h3>
+      <p>
+        不是。Post-Norm 如果能穩定訓練，有時能得到更強的逐層 representation transformation。
+        但在深層 LLM 中，Pre-Norm 通常更容易訓練。
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>比較</th>
+            <th>Pre-Norm</th>
+            <th>Post-Norm</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>訓練穩定性</td>
+            <td>通常較好</td>
+            <td>深層時較敏感</td>
+          </tr>
+          <tr>
+            <td>Residual path</td>
+            <td>乾淨 identity path</td>
+            <td>會經過 LayerNorm</td>
+          </tr>
+          <tr>
+            <td>常見用途</td>
+            <td>現代大型 LLM</td>
+            <td>原始 Transformer 與部分架構</td>
+          </tr>
+          <tr>
+            <td>常見代價</td>
+            <td>通常需要 final norm</td>
+            <td>需要更謹慎的 optimization</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="rmsnorm">
+      <h2>7. LayerNorm vs RMSNorm</h2>
+
+      <h3>LayerNorm</h3>
+      <div class="formula">LN(x)
+= γ · (x - μ) / √(σ² + ε) + β</div>
+
+      <p>LayerNorm 同時：</p>
+      <ul>
+        <li>減掉 mean</li>
+        <li>除以 standard deviation</li>
+      </ul>
+
+      <h3>RMSNorm</h3>
+      <div class="formula">RMSNorm(x)
+= γ · x / √((1/d)Σᵢxᵢ² + ε)</div>
+
+      <p>RMSNorm 只控制向量的 RMS scale，不做 mean centering。</p>
+
+      <div class="answer">
+        <strong>30 秒面試回答：</strong><br />
+        RMSNorm removes the mean-centering step and only normalizes the
+        root-mean-square magnitude. In many LLMs, controlling activation scale
+        is sufficient, so RMSNorm is computationally simpler and works well empirically.
+      </div>
+    </section>
+
+    <section id="followups">
+      <h2>8. Attention 常見追問</h2>
+
+      <h3>為什麼使用 softmax？</h3>
+      <ul>
+        <li>產生非負權重</li>
+        <li>每一列加總為 1</li>
+        <li>可以解釋為對 Value 的加權平均</li>
+        <li>可微分</li>
+        <li>指數會放大 score 差異，讓模型可集中注意力</li>
+      </ul>
+
+      <h3>為什麼 causal mask 要在 softmax 前加？</h3>
+      <div class="formula">Sᵢⱼ =
+qᵢᵀkⱼ / √dₕ,   if j ≤ i
+-∞,              if j > i</div>
+
+      <p>
+        因為 exp(−∞) = 0，所以未來 token 的 attention weight 會恰好是 0。
+        如果在 softmax 後才 mask，剩餘權重通常不再加總為 1。
+      </p>
+
+      <h3>Self-Attention vs Cross-Attention</h3>
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th>Self-Attention</th>
+            <th>Cross-Attention</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Q</td>
+            <td>同一 sequence</td>
+            <td>通常來自 decoder / target</td>
+          </tr>
+          <tr>
+            <td>K, V</td>
+            <td>同一 sequence</td>
+            <td>來自另一 sequence 或 modality</td>
+          </tr>
+          <tr>
+            <td>例子</td>
+            <td>文字 token 彼此互看</td>
+            <td>文字 query attend 到 image tokens</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>為什麼 Attention 是 O(N²)？</h3>
+      <div class="formula">QKᵀ ∈ ℝᴺˣᴺ</div>
+
+      <p>
+        每個 query token 都要和每個 key token 比較。
+        FlashAttention 沒有改變理論上的 O(N²) 計算量，
+        它主要透過 tiling 與避免 materialize 完整 attention matrix，
+        降低 HBM memory traffic。
+      </p>
+    </section>
+
+    <section id="quick">
+      <h2>9. 30 秒回答總表</h2>
+
+      <h3><span class="tag">Attention</span></h3>
+      <div class="answer">
+        Attention is content-dependent weighted aggregation.
+        Queries specify what each token wants to retrieve,
+        keys determine how tokens are matched,
+        and values contain the information being aggregated.
+      </div>
+
+      <h3><span class="tag">√dₕ Scaling</span></h3>
+      <div class="answer">
+        The variance of the query-key dot product grows with the head dimension.
+        Dividing by √dₕ keeps the attention logits at roughly unit scale,
+        preventing softmax saturation and stabilizing gradients.
+      </div>
+
+      <h3><span class="tag">RoPE</span></h3>
+      <div class="answer">
+        RoPE rotates queries and keys according to token position.
+        Their dot product then depends naturally on relative position,
+        while the rotation preserves vector norms.
+      </div>
+
+      <h3><span class="tag">Pre-Norm</span></h3>
+      <div class="answer">
+        Pre-Norm leaves a clean identity residual path,
+        allowing gradients to propagate directly through deep networks,
+        which makes large Transformers easier to optimize.
+      </div>
+
+      <h3><span class="tag">RMSNorm</span></h3>
+      <div class="answer">
+        RMSNorm controls activation magnitude without subtracting the mean.
+        It is simpler than LayerNorm and works well empirically in many LLMs.
+      </div>
+    </section>
+
+    <section id="quiz">
+      <h2>10. 自我檢測</h2>
+
+      <details>
+        <summary>1. 為什麼 Var(qᵀk) 約為 dₕ？</summary>
+        <p>
+          因為 qᵀk 是 dₕ 個 qᵢkᵢ 的和。若每一項的 variance 約為 1，
+          且不同維度 covariance 約為 0，則 variance 相加後約為 dₕ。
+        </p>
+      </details>
+
+      <details>
+        <summary>2. 為什麼不是除以 dₕ？</summary>
+        <p>
+          因為 dot product 的 variance 是 dₕ，但 standard deviation 是 √dₕ。
+          要把 logit 的典型尺度從 √dₕ 拉回 1，因此除以 √dₕ。
+          若除以 dₕ，尺度會縮得過小。
+        </p>
+      </details>
+
+      <details>
+        <summary>3. 為什麼用 dₕ，而不是 d_model？</summary>
+        <p>
+          每個 attention head 內真正進行 dot product 的向量維度是 dₕ。
+        </p>
+      </details>
+
+      <details>
+        <summary>4. RoPE 為什麼能表示相對位置？</summary>
+        <p>
+          因為 RₘᵀRₙ = Rₙ₋ₘ，兩個旋轉後向量的 dot product 只依賴位置差 n−m。
+        </p>
+      </details>
+
+      <details>
+        <summary>5. Pre-Norm 為什麼梯度比較穩定？</summary>
+        <p>
+          因為 residual branch 保留 identity path，
+          Jacobian 中有 I，gradient 可以直接跨層傳播。
+        </p>
+      </details>
+
+      <details>
+        <summary>6. FlashAttention 是否把 Attention 降成 O(N)？</summary>
+        <p>
+          沒有。理論計算量仍是 O(N²)，主要改善的是記憶體存取與中間矩陣 materialization。
+        </p>
+      </details>
+
+      <details>
+        <summary>7. 實際模型中 q、k 維度真的完全獨立嗎？</summary>
+        <p>
+          不會。√dₕ 推導是一個近似的尺度分析，用來解釋 initialization 與 softmax logit 的穩定性。
+        </p>
+      </details>
+    </section>
+
+    <footer>
+      Transformer Attention Interview Notes · 可作為面試前快速複習稿
+    </footer>
+  </main>
+</div>
+</body>
+</html>

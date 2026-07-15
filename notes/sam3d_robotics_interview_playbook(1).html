@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SAM 3D → Robotics Frontier Teams 面試戰備手冊</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --paper:#ffffff; --ink:#18202a; --muted:#5c6978;
+    --line:#dce3eb; --accent:#315efb; --accent2:#7557d9;
+    --green:#16794b; --green-bg:#eaf8f1; --amber:#9a6400; --amber-bg:#fff6dc;
+    --red:#a12a2a; --red-bg:#fff0f0; --blue-bg:#eef3ff; --code:#111827;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",Arial,sans-serif}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .shell{max-width:1180px;margin:auto;padding:28px 22px 80px}
+  header{background:linear-gradient(135deg,#172554,#312e81 55%,#5b21b6);color:white;border-radius:20px;padding:34px 38px;box-shadow:0 16px 45px rgba(32,44,91,.22)}
+  h1{font-size:34px;line-height:1.18;margin:0 0 10px;letter-spacing:-.6px}
+  header p{max-width:900px;margin:8px 0;color:#e3e8ff}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .pill{display:inline-flex;align-items:center;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);border-radius:999px;padding:6px 12px;font-size:13px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+  button{border:1px solid var(--line);background:white;border-radius:10px;padding:9px 13px;font-weight:650;cursor:pointer;color:var(--ink)}
+  button:hover{border-color:#a9b6c8;background:#fafcff}
+  .grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:22px;align-items:start}
+  nav{position:sticky;top:16px;background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:16px;box-shadow:0 8px 30px rgba(30,41,59,.06)}
+  nav h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+  nav a{display:block;padding:7px 9px;border-radius:8px;color:#334155;font-size:14px}
+  nav a:hover{background:var(--blue-bg);text-decoration:none}
+  main{min-width:0}
+  section.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:25px 28px;margin-bottom:18px;box-shadow:0 8px 28px rgba(30,41,59,.045)}
+  h2{font-size:25px;margin:0 0 12px;letter-spacing:-.3px}
+  h3{font-size:19px;margin:24px 0 8px}
+  h4{font-size:16px;margin:18px 0 7px}
+  p{margin:8px 0}
+  ul,ol{padding-left:23px}
+  li{margin:5px 0}
+  .lead{font-size:19px;line-height:1.55;color:#243244}
+  .callout{border-left:4px solid var(--accent);background:var(--blue-bg);padding:14px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .callout.green{border-color:var(--green);background:var(--green-bg)}
+  .callout.amber{border-color:#d99a13;background:var(--amber-bg)}
+  .callout.red{border-color:#d34b4b;background:var(--red-bg)}
+  .quote{font-size:18px;font-weight:720;line-height:1.45}
+  .small{font-size:13px;color:var(--muted)}
+  .tag{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;margin:2px 4px 2px 0}
+  .green-tag{background:var(--green-bg);color:var(--green)}
+  .amber-tag{background:var(--amber-bg);color:var(--amber)}
+  .red-tag{background:var(--red-bg);color:var(--red)}
+  .blue-tag{background:var(--blue-bg);color:#294eb8}
+  details{border:1px solid var(--line);border-radius:12px;margin:11px 0;background:#fff;overflow:hidden}
+  summary{cursor:pointer;padding:13px 16px;font-weight:720;background:#fbfcfe;list-style:none;display:flex;align-items:center;gap:8px}
+  summary::-webkit-details-marker{display:none}
+  summary:before{content:"▸";color:var(--accent);transition:.18s}
+  details[open] summary:before{transform:rotate(90deg)}
+  .detail-body{padding:2px 17px 17px}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:10px 11px;text-align:left;vertical-align:top}
+  th{background:#f5f7fb;color:#334155}
+  tr:nth-child(even) td{background:#fcfdff}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef1f5;border-radius:5px;padding:1px 5px;font-size:.92em}
+  pre{white-space:pre-wrap;background:var(--code);color:#f8fafc;border-radius:12px;padding:16px;overflow:auto;font-size:13px;line-height:1.55}
+  .script{border:1px solid #cbd6ff;background:#f8faff;border-radius:11px;padding:14px 16px;margin:10px 0}
+  .script strong:first-child{color:#2348b4}
+  .flow{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:9px;margin:16px 0}
+  .flow > div{border:1px solid #cbd5e1;border-radius:12px;padding:12px;background:#fbfdff;position:relative}
+  .flow b{display:block;color:#334155;margin-bottom:4px}
+  .flow span{font-size:13px;color:var(--muted)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .three{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+  .mini{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fcfdff}
+  .mini h4{margin-top:0}
+  .checklist{list-style:none;padding:0}
+  .checklist li{display:flex;gap:10px;align-items:flex-start;border-bottom:1px dashed #e4e8ee;padding:8px 0}
+  .checklist input{margin-top:5px;transform:scale(1.15)}
+  textarea.saved{width:100%;min-height:92px;border:1px solid #cfd8e3;border-radius:10px;padding:10px 12px;font:14px/1.5 inherit;background:#fff;resize:vertical}
+  .evidence-row{display:grid;grid-template-columns:135px 1fr;gap:10px;margin:8px 0}
+  .evidence-row b{font-size:14px;color:#475569}
+  .score{display:inline-block;min-width:42px;text-align:center;border-radius:8px;padding:3px 8px;background:#eef2ff;color:#3730a3;font-weight:800}
+  .sources li{margin:9px 0}
+  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:24px}
+  .kbd{border:1px solid #cad2dc;border-bottom-width:2px;border-radius:5px;padding:1px 5px;background:white;font-size:12px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}nav{position:relative;top:auto}.flow{grid-template-columns:1fr 1fr}.three{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
+  @media(max-width:550px){.shell{padding:12px 10px 50px}header{padding:25px 22px}h1{font-size:28px}section.card{padding:20px 18px}.flow{grid-template-columns:1fr}.evidence-row{grid-template-columns:1fr}}
+
+  /* Dark mode: low-glare palette for long interview-prep sessions */
+  :root{
+    color-scheme:dark;
+    --bg:#0d1016; --paper:#171b23; --ink:#e7eaf0; --muted:#a8b0bf;
+    --line:#303747; --accent:#91a7ff; --accent2:#b7a0f4;
+    --green:#80d7ab; --green-bg:#162820; --amber:#ebbf6f; --amber-bg:#2b2416;
+    --red:#f2a0a0; --red-bg:#301b1f; --blue-bg:#1a2235; --code:#090b10;
+  }
+  body{background:var(--bg);color:var(--ink)}
+  a{color:#9db1ff}
+  header{background:linear-gradient(135deg,#111827,#211d49 58%,#352563);box-shadow:0 16px 45px rgba(0,0,0,.35)}
+  header p{color:#d6dcf3}
+  .pill{border-color:rgba(255,255,255,.20);background:rgba(255,255,255,.075)}
+  button{border-color:var(--line);background:#1a1f29;color:var(--ink)}
+  button:hover{border-color:#56627a;background:#222836}
+  nav{box-shadow:0 8px 30px rgba(0,0,0,.22)}
+  nav a{color:#cbd2df}
+  nav a:hover{background:var(--blue-bg)}
+  section.card{box-shadow:0 8px 28px rgba(0,0,0,.18)}
+  .lead{color:#d5dae4}
+  .blue-tag{background:var(--blue-bg);color:#b8c5ff}
+  details{background:#141821}
+  summary{background:#1b202a}
+  th{background:#202632;color:#d8deea}
+  tr:nth-child(even) td{background:#151922}
+  code{background:#252b36;color:#f0f2f6}
+  pre{background:var(--code);color:#e8ebf2;border:1px solid #242a35}
+  .script{border-color:#39476d;background:#171e2d}
+  .script strong:first-child{color:#a9b9ff}
+  .flow > div{border-color:#353d4d;background:#181d26}
+  .flow b{color:#d7dce6}
+  .mini{background:#181d26}
+  .checklist li{border-bottom-color:#303747}
+  textarea.saved{border-color:#394252;background:#11151c;color:var(--ink);caret-color:#fff}
+  textarea.saved::placeholder{color:#7f8999}
+  .evidence-row b{color:#b7bfcc}
+  .score{background:#252845;color:#c9c8ff}
+  .kbd{border-color:#4a5364;background:#20252f;color:#e7eaf0}
+  input[type="checkbox"]{accent-color:#8da3ff}
+  ::selection{background:#3e4f8a;color:#fff}
+
+  @media print{
+    :root{color-scheme:light;--bg:#fff;--paper:#fff;--ink:#111827;--muted:#4b5563;--line:#b8bec8;--accent:#1d4ed8;--green:#166534;--green-bg:#eefbf3;--amber:#854d0e;--amber-bg:#fff8e6;--red:#991b1b;--red-bg:#fff1f2;--blue-bg:#eef3ff;--code:#111827}
+    body{background:white;color:var(--ink)}.shell{max-width:none;padding:0}
+    header{box-shadow:none;border-radius:0;background:white;color:black;border:1px solid #bbb}
+    header p{color:#374151}.pill{background:white;color:#111827;border-color:#bbb}
+    .grid{display:block}nav,.toolbar{display:none}
+    section.card{box-shadow:none;break-inside:avoid;border-color:#bbb;background:white}
+    details{break-inside:avoid;background:white}details:not([open]) .detail-body{display:block}
+    summary{background:#f8fafc}summary:before{display:none}
+    th{background:#f3f4f6;color:#111827}tr:nth-child(even) td{background:white}
+    .mini,.flow>div,.script,textarea.saved,.kbd{background:white;color:#111827}
+    a{color:black;text-decoration:none}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <h1>SAM 3D → Google / NVIDIA / OpenAI Robotics<br>面試戰備手冊</h1>
+  <p>目標不是把你包裝成「3D 專家」，而是把 SAM 3D 轉譯成：能從模型 failure 出發，聯合設計 representation、training recipe、data engine 與 evaluation，並把能力推到大規模訓練的 embodied-foundation-model researcher / research engineer。</p>
+  <div class="meta">
+    <span class="pill">核心定位：Model–Data–Evaluation Co-design</span>
+    <span class="pill">Paper：SAM 3D: 3Dfy Anything in Images</span>
+    <span class="pill">Target：Google DeepMind · NVIDIA GEAR/GR00T · OpenAI Robotics</span>
+    <span class="pill">更新：2026-07-06</span>
+  </div>
+</header>
+
+<div class="toolbar">
+  <button onclick="toggleAll(true)">展開全部</button>
+  <button onclick="toggleAll(false)">收合全部</button>
+  <button onclick="window.print()">列印 / 存成 PDF</button>
+  <button onclick="resetSaved()">清除本頁筆記與勾選</button>
+</div>
+
+<div class="grid">
+<nav>
+  <h3>快速導覽</h3>
+  <a href="#north-star">1. 最終定位</a>
+  <a href="#target">2. 三家公司在找什麼</a>
+  <a href="#paper-map">3. SAM 3D 技術地圖</a>
+  <a href="#translation">4. 如何轉成你的能力</a>
+  <a href="#story">5. 三種面試敘事長度</a>
+  <a href="#questions">6. 核心題庫與深挖</a>
+  <a href="#company">7. 公司別面試重點</a>
+  <a href="#proposal">8. Robotics research proposal</a>
+  <a href="#evidence">9. 證據包</a>
+  <a href="#todo">10. Todo list</a>
+  <a href="#scorecard">11. Readiness scorecard</a>
+  <a href="#sources">12. Sources</a>
+</nav>
+
+<main>
+<section class="card" id="north-star">
+  <h2>1. 你的最終定位</h2>
+  <p class="lead">你不需要聲稱自己是 SAM 3D backbone 的唯一 architecture owner。最強、最可信的定位是：</p>
+  <div class="callout green quote">“I drive foundation-model capability through model–data–evaluation co-design: I diagnose failures, formulate learning hypotheses, design stage-specific interventions, run controlled ablations at scale, and turn the findings into the final training recipe.”</div>
+  <p>中文意思：你不是單純「做資料」或「搭 pipeline」，而是從模型能力缺口開始，使用資料配方、supervision、representation、training stage 和 evaluation 作為研究槓桿，最後改變模型行為。</p>
+
+  <h3>你要讓面試官形成的五個判斷</h3>
+  <div class="three">
+    <div class="mini"><h4>① 懂模型</h4><p>能白板解釋 architecture、objective、conditioning、training stages 與 trade-off。</p></div>
+    <div class="mini"><h4>② 能跑實驗</h4><p>不是只提建議；能寫 code、launch run、看 checkpoint、debug failure。</p></div>
+    <div class="mini"><h4>③ 有因果證據</h4><p>至少兩個你主導、具有 baseline/control/result 的 intervention。</p></div>
+    <div class="mini"><h4>④ 能 scale</h4><p>知道資料量、token budget、mixture、quality threshold 與 compute 如何共同影響學習。</p></div>
+    <div class="mini"><h4>⑤ 能定義下一題</h4><p>從 SAM 3D 的 limitation 推到 action、contact、physical reasoning，而不是繼續做純 3D。</p></div>
+    <div class="mini"><h4>⑥ ownership 清楚</h4><p>能明確區分「paper/team 做的」和「我本人決定、實作、驗證的」。</p></div>
+  </div>
+
+  <div class="callout amber"><b>面試底線：</b>不要把 team-level architecture 說成個人發明。你可以完整理解、批判、延伸它；只有確實由你提出或實作的部分，才使用 <i>I designed / I introduced / I owned</i>。</div>
+</section>
+
+<section class="card" id="target">
+  <h2>2. Google、NVIDIA、OpenAI 實際在找什麼</h2>
+  <p>三家公司職缺文字不同，但核心交集很一致：<b>能定義 learning problem、親自實作訓練、建立可信 evaluation，並把模型能力推到真實系統。</b></p>
+
+  <table>
+    <thead><tr><th>團隊 / persona</th><th>公開職缺訊號</th><th>面試官會用 SAM 3D 驗證什麼</th><th>你應主打</th></tr></thead>
+    <tbody>
+      <tr><td><b>Google DeepMind<br>Robotics RS</b></td><td>Embodied reasoning VLM/VLA、simulator 與 real robot、設計／實作／訓練／評估模型。</td><td>你是否真正做過 model hypothesis、能否從 perception 接到 action、是否了解 sim/real evaluation。</td><td>real-world failure analysis、multimodal conditioning、stage-wise learning、evaluation slices、下一步 action-conditioned proposal。</td></tr>
+      <tr><td><b>Google DeepMind<br>Embodied Agents RE</b></td><td>robotics infra、distributed training、eval tools、data systems、agentic workflow，以及 prototype→partner deployment 的 full lifecycle。</td><td>你是否能把研究 idea 做成可靠的大系統；run 壞掉時能否定位；offline metric 是否能回饋模型。</td><td>大規模 data/training loop、end-to-end ownership、checkpoint/eval feedback、跨團隊交付。</td></tr>
+      <tr><td><b>NVIDIA GEAR / GR00T</b></td><td>general-purpose embodied agents、multimodal foundation models、hands-on training、world-model evaluation、產品化與模擬平台整合。</td><td>你是否能做 multimodal model training at scale；representation 與 data mixture 是否能帶來 capability；能否建立 diagnostics。</td><td>MoT/flow matching 理解、多階段 recipe、scaling、reward-model recovery、world-model/physical-eval 延伸。</td></tr>
+      <tr><td><b>OpenAI Research Scientist</b></td><td>提出簡單、可泛化、可在大規模成立的 idea；獨立擁有 research agenda；高效深度學習實作。</td><td>哪個核心 idea 是你的？為何一般化？你能否獨立選題並完成長期專案？</td><td>一個清楚的 learning thesis、兩個因果 ablation、從 SAM 3D limitation 推出的 robotics agenda。</td></tr>
+      <tr><td><b>OpenAI Robotics</b></td><td>general-purpose robotics、entire model stack、data collection/evaluation、sim→real quantitative validation。</td><td>你會不會又被定位成 data/ops？你能否證明資料與 eval 是為了改 model，而不是 pipeline 本身？</td><td>“closed-loop model improvement” 而非 data production；simulation/realism metric 與 downstream policy 的連結。</td></tr>
+    </tbody>
+  </table>
+
+  <details>
+    <summary>職涯 persona：Research Scientist 還是 Research Engineer？</summary>
+    <div class="detail-body">
+      <p><b>最適合你的敘事不是二選一，而是 hybrid：</b></p>
+      <ul>
+        <li><b>RS side：</b>failure → hypothesis → intervention → controlled ablation → capability。</li>
+        <li><b>RE side：</b>把上述 loop 做到大規模、可重現、可 debug、可持續迭代。</li>
+      </ul>
+      <p>建議稱呼：<b>“research scientist with strong full-stack model-training and data-engine ownership”</b>，或 <b>“model-focused research engineer who owns the learning loop end-to-end”</b>。</p>
+    </div>
+  </details>
+</section>
+
+<section class="card" id="paper-map">
+  <h2>3. SAM 3D Paper：面試需要掌握的技術地圖</h2>
+  <p>你不必背全 paper，但下面這條鏈要能從頭講到尾，並知道每一個 design choice 解決什麼 failure。</p>
+
+  <div class="flow">
+    <div><b>Problem</b><span>自然圖片的 occlusion、clutter、small object、unusual pose；synthetic→real gap。</span></div>
+    <div><b>Representation</b><span>coarse shape latent + layout (R,t,s) + texture/refinement；object crop + full-image context。</span></div>
+    <div><b>Model</b><span>Geometry MoT latent flow model → Texture & Refinement sparse latent flow model。</span></div>
+    <div><b>Training</b><span>synthetic pretrain → real-world mid-train → SFT → preference alignment → distillation。</span></div>
+    <div><b>Evaluation</b><span>human preference、SA-3DAO、shape/layout metrics、failure slices、ablation。</span></div>
+  </div>
+
+  <details open>
+    <summary>3.1 Architecture：你至少要白板畫得出來</summary>
+    <div class="detail-body">
+      <h4>Geometry model</h4>
+      <ul>
+        <li>Latent flow matching model，jointly 生成 coarse shape 與 layout parameters <code>R, t, s</code>。</li>
+        <li>Shape 使用 64³ latent grid，形成 4096 shape tokens；rotation、translation、scale 各為小維度 modality token。</li>
+        <li>Mixture of Transformers (MoT)：shape stream 與 layout stream 有 modality-specific projection/transformer，但透過 joint self-attention 共享 context。</li>
+        <li>Structured attention 的實務價值：某些資料只有 shape 或 layout label 時，可以只訓練相應 modality；也能 freeze shape 後只 fine-tune layout。</li>
+        <li>Joint modeling 的核心 thesis：rotation/pose 只有相對於生成的 shape 才有意義，因此 cross-modal self-consistency 很重要。</li>
+      </ul>
+      <h4>Texture & Refinement model</h4>
+      <ul>
+        <li>在 active sparse voxels 的 SLAT features 上做 analogous flow-matching objective，補高頻 geometry 與 appearance。</li>
+        <li>改良 Depth-VAE；paper ablation 顯示 depth feature 與 scaling 改善 PSNR/SSIM/LPIPS。</li>
+      </ul>
+      <div class="callout"><b>面試翻譯：</b>這不是要你炫耀 3D 格式，而是展示你理解「多 modality representation 如何允許 partial supervision、joint consistency 與 staged training」。這能自然類比到 robotics 的 vision / state / action / value tokens。</div>
+    </div>
+  </details>
+
+  <details>
+    <summary>3.2 Objective：Flow matching、DPO、distillation</summary>
+    <div class="detail-body">
+      <ul>
+        <li><b>Conditional rectified flow matching：</b>對 shape、rotation、translation、scale 分 modality 學習 velocity field，並使用 modality-specific loss weights。</li>
+        <li><b>Preference alignment：</b>paper 將 Diffusion-DPO 適配到 flow matching，用 preferred / less-preferred 3D outputs 對模型做 alignment。</li>
+        <li><b>Shortcut distillation：</b>將多步 flow inference 蒸餾成少步模型；supplement 報告 1-step / 4-step 相對 25-step 的大幅加速，同時盡量保留品質。</li>
+      </ul>
+      <h4>必須準備的追問</h4>
+      <ol>
+        <li>為什麼是 generative formulation，而不是 deterministic regression？</li>
+        <li>flow matching 對 multi-modal 3D ambiguity 有什麼好處？</li>
+        <li>DPO 在 velocity-field model 上比較的是什麼？reference model 的作用是什麼？</li>
+        <li>distillation 如何避免少步 inference 品質崩壞？</li>
+      </ol>
+    </div>
+  </details>
+
+  <details>
+    <summary>3.3 Multi-stage training：這是你最應該擁有的故事</summary>
+    <div class="detail-body">
+      <table>
+        <tr><th>Stage</th><th>主要目的</th><th>要能回答的問題</th><th>可轉到 robotics 的概念</th></tr>
+        <tr><td>Pretraining</td><td>從大規模 synthetic/object-centric assets 學基本 3D prior 與 generation。</td><td>學到了什麼？為何不能直接在 real data 訓？</td><td>internet/video pretraining、simulation pretraining。</td></tr>
+        <tr><td>Mid-training</td><td>Render-Paste、full-image context、realistic occlusion/clutter，橋接 synthetic→real。</td><td>為何不是普通 augmentation？哪種 distribution gap 被修正？</td><td>sim→real、human-video→robot domain alignment。</td></tr>
+        <tr><td>SFT</td><td>MITL/artist high-quality demonstrations，針對長尾和 capability refinement。</td><td>quality threshold 如何設？資料量與品質如何取捨？</td><td>teleop demos、expert trajectories、model-in-loop curation。</td></tr>
+        <tr><td>Preference alignment</td><td>利用 human preference 對 perceptual quality 做 alignment。</td><td>為何 supervised metric 不足？preference data 如何收？</td><td>policy preference、success/ranking reward、RLHF/RLAIF。</td></tr>
+        <tr><td>Distillation</td><td>降低 inference NFE，支援 online use case。</td><td>quality–latency frontier 如何量？</td><td>on-device/real-time robot policy inference。</td></tr>
+      </table>
+      <div class="callout green"><b>你的 strongest bridge：</b>LLM-style phase-specific recipe 並不是 marketing analogy。它有清楚的能力分工：base prior → domain bridge → high-quality behavior refinement → preference alignment → deployment optimization。</div>
+    </div>
+  </details>
+
+  <details>
+    <summary>3.4 Data engine：不要講成 annotation factory</summary>
+    <div class="detail-body">
+      <p>paper 的重要觀點是：模型與資料形成正回饋 loop。模型先產生候選，quality/reward 機制選出或修復困難案例，再進入下一輪 SFT；隨模型提升，提高 quality threshold。</p>
+      <p>可以用下面的 learning-loop 語言：</p>
+      <pre>Model failure → targeted candidate sourcing → model/artist demonstrations
+→ quality/reward filtering → stage-specific training → checkpoint evaluation
+→ stronger model → harder data / higher quality threshold</pre>
+      <p>Supplement 的 best-of-N recovery ablation 顯示，增加候選搜尋與 reward-model recovery，對 tail holdout、Epic Kitchens、SA-3DAO 的 shape 指標有改善。這是「model-in-the-loop data acquisition 能改變 capability」的直接論據。</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>3.5 關鍵 ablations：面試最容易被問</summary>
+    <div class="detail-body">
+      <ul>
+        <li><b>Intermediate stage knockout：</b>移除任一 real-world intermediate stage，shape performance 都明顯下降。</li>
+        <li><b>Rotation representation：</b>quaternion → continuous 6D → normalized 6D，optimization / rotation error 逐步改善。</li>
+        <li><b>Pointmap：</b>對 shape preference 影響很小（有/無 pointmap 都約被選 48%）；代表額外 geometric condition 並非所有 capability 的主要來源。</li>
+        <li><b>Texture：</b>lighting augmentation、RP-3DO real-world adaptation、post-training data、DPO、targeted sourcing 與 scaling 都有可測增益。</li>
+        <li><b>Test-time layout optimization：</b>render-and-compare 可進一步改善 layout，但 feed-forward model 本身沒有 pixel-based layout objective。</li>
+      </ul>
+      <div class="callout amber"><b>面試技巧：</b>不要只背結果。每個 ablation 都要回答「它排除了哪個替代解釋？」例如 normalized 6D 的實驗，固定其他 architecture/training settings，才支持 representation 本身改善 optimization landscape。</div>
+    </div>
+  </details>
+
+  <details>
+    <summary>3.6 Paper limitation：你轉 robotics 的入口</summary>
+    <div class="detail-body">
+      <p>Paper 明確指出，SAM 3D：</p>
+      <ul>
+        <li>逐物體獨立預測，不做 joint multi-object reasoning；</li>
+        <li>沒有學 physical interaction：contact、stability、interpenetration、support/co-alignment；</li>
+        <li>不是 action-conditioned，也不預測 dynamics；</li>
+        <li>texture 不知道最終 pose，對 symmetry 可能出現 orientation inconsistency。</li>
+      </ul>
+      <div class="callout green"><b>這不是弱點，而是你的下一題：</b>從「visually grounded static object model」升級到「action-conditioned physical scene model」，增加 object relations、contact/support graph、future state 與 action modality。</div>
+    </div>
+  </details>
+</section>
+
+<section class="card" id="translation">
+  <h2>4. 把 SAM 3D 轉成你的能力，而不是 team 的成果</h2>
+  <table>
+    <thead><tr><th>Claim 層級</th><th>可以怎麼講</th><th>需要的證據</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag green-tag">可直接主張</span></td><td>你親自設計／實作／啟動／分析／決定的內容。例如 phase-specific data recipe、model-in-loop curation、某個 evaluation slice、某個 scale/debug decision。</td><td>commit、config、run ID、實驗圖、weekly note、數字、共同作者可驗證的 ownership。</td></tr>
+      <tr><td><span class="tag amber-tag">可說深度參與</span></td><td>你不是 primary owner，但直接參與 training/evaluation decision，能解釋 trade-off，並對最終 recipe 有影響。</td><td>具體會議決策、你做的 analysis、你提出的下一輪實驗、哪項結果被採用。</td></tr>
+      <tr><td><span class="tag red-tag">只能說 team-level</span></td><td>MoT architecture、Depth-VAE、DPO objective 等若不是你提出，說 “the team introduced…; my role was…”</td><td>不得把 paper 的整體 contribution 直接變成個人 contribution。</td></tr>
+    </tbody>
+  </table>
+
+  <h3>最安全而強的 exact-contribution 回答</h3>
+  <div class="script">
+    <strong>English answer skeleton</strong>
+    <p>“SAM 3D was a broad team effort. I was not the sole owner of the backbone architecture. My primary ownership was the learning loop that connected real-world model failures to scalable training interventions. I led/owned <span class="tag amber-tag">[具體 component]</span>, including <span class="tag amber-tag">[code / experiment / recipe]</span>. I diagnosed <span class="tag amber-tag">[failure]</span>, formed the hypothesis that <span class="tag amber-tag">[hypothesis]</span>, and changed <span class="tag amber-tag">[controlled variable]</span>. With the model and budget held fixed, this improved <span class="tag amber-tag">[metric/slice]</span> by <span class="tag amber-tag">[number]</span>, and the change entered <span class="tag amber-tag">[final recipe / release]</span>.”</p>
+  </div>
+
+  <h3>五個 hiring concern 的修復方式</h3>
+  <table>
+    <tr><th>面試官的疑問</th><th>你要拿出的回答</th><th>不可接受的回答</th></tr>
+    <tr><td>你最近有 model code 嗎？</td><td>指出實際碰過的 loader/conditioning/loss mask/training config/eval/checkpoint code；能現場畫 forward path。</td><td>“I worked closely with the modeling team.”</td></tr>
+    <tr><td>你 launch/debug 過 training 嗎？</td><td>一個 run failure 故事：症狀→觀測→排除→根因→修復→驗證。</td><td>只講 Slurm、S3、PB 搬運。</td></tr>
+    <tr><td>你有 model idea 嗎？</td><td>一個 representation/objective/training-stage decision，與 behavior 有因果連結。</td><td>“More data helped.”</td></tr>
+    <tr><td>數字能歸因給你嗎？</td><td>固定 backbone/budget 的 A/B；slice、metric、confidence、是否 regression。</td><td>只引用 paper 最終 SOTA 或 5:1 preference。</td></tr>
+    <tr><td>你能自己定義下一題嗎？</td><td>一頁 action-conditioned physical world model proposal。</td><td>“I’m interested in robotics because it is hot.”</td></tr>
+  </table>
+</section>
+
+<section class="card" id="story">
+  <h2>5. 面試敘事：30 秒、2 分鐘、15 分鐘</h2>
+
+  <details open>
+    <summary>30 秒版本：Recruiter / Hiring manager opening</summary>
+    <div class="detail-body">
+      <div class="script"><strong>Script</strong>
+        <p>“I was a core contributor to SAM 3D, a large-scale generative model for in-the-wild object reconstruction. My strength is not 3D asset generation itself; it is building the model–data learning loop. I worked from real-world failures such as occlusion, clutter, and long-tail objects, designed phase-specific mid-training and post-training recipes, and scaled model-in-the-loop curation and evaluation. I’m now looking to apply that same capability-development framework to embodied models—where the outputs are actions and physical outcomes rather than static 3D.”</p>
+      </div>
+    </div>
+  </details>
+
+  <details>
+    <summary>2 分鐘版本：完整 project overview</summary>
+    <div class="detail-body">
+      <div class="script"><strong>Script</strong>
+        <p>“The core problem in SAM 3D was that existing image-to-3D models looked good on isolated synthetic objects but failed on natural images with occlusion, clutter, unusual viewpoints, and ambiguous geometry. The project addressed that through both modeling and a multi-stage learning recipe. The geometry model jointly generates shape and layout with a structured multimodal transformer, followed by a sparse texture-and-refinement model. Training progresses from synthetic pretraining to real-world mid-training, then high-quality model/human-in-the-loop SFT and preference alignment.</p>
+        <p>My ownership was primarily around <b>[fill your exact scope]</b>. I treated data as a model intervention rather than a production artifact: we identified failure slices, sourced or generated targeted examples, changed stage-specific mixture/quality criteria, and evaluated checkpoints to decide the next run. One example I can go deep on is <b>[case]</b>, where <b>[hypothesis]</b> led to <b>[change]</b> and produced <b>[result]</b>.</p>
+        <p>The transferable lesson for robotics is that capability does not come from one architecture change alone. It comes from co-designing representation, data distribution, training stages, and evaluation—and closing that loop repeatedly at scale.”</p>
+      </div>
+    </div>
+  </details>
+
+  <details>
+    <summary>15 分鐘 technical deep dive：建議投影片結構</summary>
+    <div class="detail-body">
+      <ol>
+        <li><b>Problem & failure distribution：</b>為何 synthetic isolated object 不等於 in-the-wild。</li>
+        <li><b>Architecture in one diagram：</b>Geometry MoT + Texture/Refinement；只講和你的故事有關的 design。</li>
+        <li><b>Multi-stage learning thesis：</b>每一 stage 教模型什麼。</li>
+        <li><b>Your ownership map：</b>用不同顏色標 team contribution vs your contribution。</li>
+        <li><b>Case study 1：</b>failure→hypothesis→controlled intervention→number。</li>
+        <li><b>Case study 2：</b>scale/debug/mixture 或 quality-threshold decision。</li>
+        <li><b>What did not work：</b>一個 negative result；你如何更新 belief。</li>
+        <li><b>Robotics transfer：</b>static reconstruction→contact/dynamics/action。</li>
+        <li><b>Research proposal：</b>下一節的一頁計畫。</li>
+      </ol>
+    </div>
+  </details>
+</section>
+
+<section class="card" id="questions">
+  <h2>6. 核心面試題庫與深挖樹</h2>
+  <p>每一題都先準備 60–90 秒主回答，再準備下方的深挖。回答必須從 paper-level generality 收斂到你的 exact ownership。</p>
+
+  <details open>
+    <summary>Q1. Walk me through SAM 3D. What is the central technical idea?</summary>
+    <div class="detail-body">
+      <p><b>主軸：</b>不是「一個 3D diffusion model」，而是以 joint shape/layout generative modeling + multi-stage real-world alignment 打破 3D data barrier。</p>
+      <h4>深挖</h4>
+      <ul><li>為什麼 context 對 occluded object reconstruction 有用？</li><li>為什麼 shape 與 pose 要 joint generation？</li><li>為什麼 pretraining→mid-training→SFT，而不是混在一起訓？</li><li>哪一個 component 帶來最大增益？如何知道？</li></ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q2. What exactly did you own?</summary>
+    <div class="detail-body">
+      <p>先切三層：<b>team architecture / shared training loop / your direct ownership</b>。接著給一個具體 case，不要列十項雜務。</p>
+      <h4>深挖</h4>
+      <ul><li>哪個 repository / module 是你的？</li><li>哪個 decision 如果沒有你，project 會不同？</li><li>誰是 architecture owner？你和他如何分工？</li><li>你最後一次親自修改 training code 是什麼？</li></ul>
+      <textarea class="saved" data-key="q2" placeholder="填入你的 exact ownership（component、code、run、數字）"></textarea>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q3. Why did the multi-stage recipe work?</summary>
+    <div class="detail-body">
+      <p>用 distribution / optimization / label-quality 三個維度回答：</p>
+      <ul><li><b>Pretrain：</b>廣泛的 shape prior 與基本生成能力。</li><li><b>Mid-train：</b>改變 input distribution，加入 full-scene context、occlusion、clutter 與 real-world appearance。</li><li><b>SFT：</b>以較少但高品質 demonstrations 修正長尾 behavior。</li><li><b>Preference：</b>補足難以用單一 geometric metric 表達的 perceptual quality。</li></ul>
+      <h4>深挖</h4><ul><li>順序交換會怎樣？</li><li>為何 mid-train 不是 data augmentation？</li><li>如何避免後期 catastrophic forgetting？</li><li>quality threshold 如何隨 model 變強而調整？</li></ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q4. Tell me about an experiment you designed.</summary>
+    <div class="detail-body">
+      <p>強制使用 H-C-R-I 格式：</p>
+      <pre>Hypothesis → Control → Result → Interpretation</pre>
+      <ul><li>Hypothesis：清楚可被否定。</li><li>Control：固定 backbone、steps、budget、eval protocol。</li><li>Result：全體 + failure slice，並檢查 regression。</li><li>Interpretation：結果改變了什麼 belief / final recipe。</li></ul>
+      <textarea class="saved" data-key="q4" placeholder="Experiment 1：failure / hypothesis / control / result / interpretation"></textarea>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q5. Describe a large training run that failed. How did you debug it?</summary>
+    <div class="detail-body">
+      <p>回答順序：</p>
+      <ol><li>症狀：loss、metric、qualitative 或 throughput 哪裡異常。</li><li>切分：global vs slice；training vs evaluation；data vs optimization。</li><li>instrumentation：batch inspection、data stats、gradient/loss by modality、checkpoint comparison。</li><li>根因與修復。</li><li>如何防止 recurrence。</li></ol>
+      <p class="small">即使你不是 distributed-training owner，也要如實說明你負責的是 data/model diagnosis；不要假裝處理過 NCCL 或 optimizer instability。</p>
+      <textarea class="saved" data-key="q5" placeholder="填一個真實 debug 故事"></textarea>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q6. What representation choice mattered?</summary>
+    <div class="detail-body">
+      <p>可用 paper 例子展示理解，再切回你的貢獻：</p>
+      <ul><li>Normalized continuous 6D rotation 比 quaternion 更適合生成式 optimization。</li><li>Shape/layout 分 modality，但 joint attention 維持 consistency。</li><li>Pointmap 對 shape 幫助有限，提醒「增加 condition 不代表增加有效信息」。</li></ul>
+      <h4>深挖</h4><ul><li>6D rotation 如何轉成 SO(3)？有何 degeneracy？</li><li>為何不是 SE(3)-equivariant model？</li><li>layout loss weights 如何選？不同尺度如何 normalization？</li><li>robot action 用 absolute、delta、chunk、latent，會如何選？</li></ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q7. How did you know the model got better?</summary>
+    <div class="detail-body">
+      <p>不要只說 human preference。建立 evaluation stack：</p>
+      <ul><li>geometric metrics（shape/layout）；</li><li>human preference（perceptual realism/faithfulness）；</li><li>hard slices（occlusion、clutter、tail、small object、unusual viewpoint）；</li><li>downstream/product signal；</li><li>latency / robustness / mask perturbation。</li></ul>
+      <p><b>Robotics translation：</b>offline metric 必須和 real rollout success、intervention recovery、novel object/scene generalization 對齊。</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q8. What did not work, and what did you learn?</summary>
+    <div class="detail-body">
+      <p>選一個真實 negative result。理想故事不是「infra 壞了」，而是某個合理 hypothesis 被數據否定，例如：額外 condition 對主要 capability 幫助不大、純 scaling 飽和、某類 synthetic data 引入 shortcut。</p>
+      <textarea class="saved" data-key="q8" placeholder="Negative result：原假設 / 結果 / belief update / 下一步"></textarea>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q9. How would you extend SAM 3D to robotics?</summary>
+    <div class="detail-body">
+      <p>不要回答「用 3D 幫助 grasping」。回答要具體到 model、data、objective、eval：</p>
+      <ul><li>加入 multi-object relation、contact/support、action、future state modalities；</li><li>從 static reconstruction 變成 action-conditioned world/action model；</li><li>human egocentric video pretraining + simulation mid-training + robot SFT/post-training；</li><li>用 real rollout、contact correctness、task success、counterfactual prediction 評估。</li></ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Q10. If you joined us, what problem would you work on?</summary>
+    <div class="detail-body">
+      <p>這題是 OpenAI/RS bar 的核心。答案不能只是延續前公司 roadmap；要有你的 research taste。使用第 8 節 proposal，並準備：why now、smallest decisive experiment、failure mode、scale path。</p>
+    </div>
+  </details>
+</section>
+
+<section class="card" id="company">
+  <h2>7. 公司別面試重點</h2>
+
+  <details open>
+    <summary>Google DeepMind Robotics</summary>
+    <div class="detail-body">
+      <h4>他們最可能追問</h4>
+      <ul>
+        <li>你如何從 vision/3D 走到 embodied reasoning 或 VLA？</li>
+        <li>是否做過 simulator、real robot、policy deployment？沒有的 gap 如何補？</li>
+        <li>如何設計 offline eval 來預測 real-world success？</li>
+        <li>large-scale learning infrastructure 與研究 iteration 如何共同設計？</li>
+        <li>partner deployment 發現 domain gap 後，如何 feed back 到 model training？</li>
+      </ul>
+      <h4>你的最佳賣點</h4>
+      <p>你已經做過「in-the-wild distribution gap + human/model loop + large-scale multimodal pipeline」；要補的是 action/policy 與 real robot evidence。</p>
+      <h4>避免</h4><p>被歸類為只會 annotation/data systems 的 RE。每個 infra 故事都要以 model capability/result 收尾。</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>NVIDIA GEAR / GR00T / Physical AI</summary>
+    <div class="detail-body">
+      <h4>他們最可能追問</h4>
+      <ul>
+        <li>是否 hands-on 訓練過 multimodal foundation model？</li>
+        <li>如何設計 state/action/vision representation 和 token mixture？</li>
+        <li>你理解 flow/diffusion policy、VLA、world model 的差異嗎？</li>
+        <li>如何 scale simulation/synthetic/human/robot data mixture？</li>
+        <li>world-model eval 如何測 physical correctness，而非只看 video quality？</li>
+      </ul>
+      <h4>你的最佳賣點</h4>
+      <p>SAM 3D 的 MoT、stage-wise recipe、model-in-loop recovery 和 scale execution，都能自然轉成 GR00T/Cosmos 的 multimodal training/evaluation。</p>
+      <h4>避免</h4><p>被導向純 synthetic-data、asset、3D reconstruction 或 partner integration；明確爭取 model training / post-training / evaluation ownership。</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>OpenAI Research / Robotics</summary>
+    <div class="detail-body">
+      <h4>他們最可能追問</h4>
+      <ul>
+        <li>你提出的「simple generalizable idea」是什麼？</li>
+        <li>哪個研究 decision 是你獨立做的？</li>
+        <li>如果給你 compute 和 team，你的 6–12 個月 agenda 是什麼？</li>
+        <li>你是否能寫高性能 model implementation，而非只搭資料系統？</li>
+        <li>你如何把 robotics data/eval program 變成 model learning loop？</li>
+      </ul>
+      <h4>你的最佳賣點</h4>
+      <p>把 SAM 3D 抽象成可泛化的方法論：phase-specific capability building + adaptive model-in-loop curation + human preference alignment。</p>
+      <h4>避免</h4><p>只說「參與過大 project」。OpenAI RS 會追到：idea、autonomy、implementation、negative results、research taste。</p>
+    </div>
+  </details>
+</section>
+
+<section class="card" id="proposal">
+  <h2>8. 建議準備的一頁 Robotics Research Proposal</h2>
+  <div class="callout green quote">From static object reconstruction to action-conditioned physical scene modeling.</div>
+
+  <table>
+    <tr><th>Problem</th><td>Robot data 稀缺，而大量 human egocentric video 有 interaction、object state change 與 physical prior，但沒有 robot action labels；現有 static spatial models 不理解 contact、stability、support 和 dynamics。</td></tr>
+    <tr><th>Hypothesis</th><td>先用 human video + simulation 學可跨 embodiment 的 object-centric future-state / interaction representation，再用少量 robot trajectories 對齊 action，可提升 novel object/task 的 sample efficiency。</td></tr>
+    <tr><th>Model</th><td>Multimodal transformer / MoT：vision tokens、object/state tokens、contact/support graph tokens、action chunks、future latent。可用 flow matching 預測 future state 或 action distribution。</td></tr>
+    <tr><th>Training stages</th><td>Internet/ego video pretraining → physics/simulation mid-training → robot demonstration SFT → success/preference post-training → policy distillation。</td></tr>
+    <tr><th>Decisive ablation</th><td>robot-only vs human-video pretrain vs static-3D auxiliary vs future/contact auxiliary；固定 robot data 和 policy capacity。</td></tr>
+    <tr><th>Evaluation</th><td>novel object、novel scene、few-shot task、contact prediction、state-change prediction、real rollout success、failure recovery；測 offline→online correlation。</td></tr>
+    <tr><th>Failure risks</th><td>human/robot embodiment mismatch、shortcut from appearance、future representation 對 action 不可辨識、simulation physics gap、offline metric 不預測 rollout。</td></tr>
+  </table>
+
+  <details>
+    <summary>5 分鐘口頭版本</summary>
+    <div class="detail-body">
+      <div class="script"><strong>Draft</strong>
+        <p>“SAM 3D taught me that real-world capability often requires a staged bridge from abundant but simplified data to scarce high-quality supervision. I would apply that principle to robot learning. Human egocentric video contains broad interaction coverage, but lacks robot action labels; robot demonstrations have the right action space but limited diversity. My hypothesis is that a shared object-centric future-state and contact representation can be learned from human video and simulation, then aligned to robot actions with a small amount of robot data.</p>
+        <p>I would build a multimodal model over vision, object state, contact/support relations, and action chunks, and train it in stages. The first decisive experiment would hold robot data and policy capacity fixed, comparing robot-only training against human-video pretraining with future/contact objectives. The key evaluation would not only be offline prediction but novel-task real rollout success and the correlation between the two. A positive result would establish a scalable path from abundant human experience to robot capability.”</p>
+      </div>
+    </div>
+  </details>
+  <textarea class="saved" data-key="proposal" placeholder="修改成你自己的 proposal；加入具體 model、dataset、task、metric"></textarea>
+</section>
+
+<section class="card" id="evidence">
+  <h2>9. 你的 Evidence Package</h2>
+  <p>最終目標不是寫出漂亮話術，而是讓每一句話都能被 code、run、數字或 artifact 支撐。</p>
+
+  <h3>Case Study A：Model capability intervention</h3>
+  <div class="evidence-row"><b>Failure slice</b><textarea class="saved" data-key="caseA-failure" placeholder="例：occlusion / clutter / pose / invalid output"></textarea></div>
+  <div class="evidence-row"><b>Hypothesis</b><textarea class="saved" data-key="caseA-hyp" placeholder="可被否定的原因假設"></textarea></div>
+  <div class="evidence-row"><b>Your change</b><textarea class="saved" data-key="caseA-change" placeholder="data mixture / stage / supervision / representation / objective"></textarea></div>
+  <div class="evidence-row"><b>Control</b><textarea class="saved" data-key="caseA-control" placeholder="固定哪些因素？"></textarea></div>
+  <div class="evidence-row"><b>Result</b><textarea class="saved" data-key="caseA-result" placeholder="數字、slice、regression check、是否採用"></textarea></div>
+
+  <h3>Case Study B：Scale / training-debug intervention</h3>
+  <div class="evidence-row"><b>Symptom</b><textarea class="saved" data-key="caseB-symptom"></textarea></div>
+  <div class="evidence-row"><b>Diagnosis</b><textarea class="saved" data-key="caseB-diagnosis"></textarea></div>
+  <div class="evidence-row"><b>Fix</b><textarea class="saved" data-key="caseB-fix"></textarea></div>
+  <div class="evidence-row"><b>Validation</b><textarea class="saved" data-key="caseB-validation"></textarea></div>
+  <div class="evidence-row"><b>Prevention</b><textarea class="saved" data-key="caseB-prevention"></textarea></div>
+
+  <h3>必備 artifact 清單</h3>
+  <ul class="checklist">
+    <li><input type="checkbox" data-key="ev1"><span>兩個有 baseline/control/result、能歸因給你的 ablation。</span></li>
+    <li><input type="checkbox" data-key="ev2"><span>一個你可以完整解釋的 training config/run：architecture、loss、data、schedule、checkpoint selection。</span></li>
+    <li><input type="checkbox" data-key="ev3"><span>一個真實 training/debug failure story。</span></li>
+    <li><input type="checkbox" data-key="ev4"><span>一個 negative result，以及它如何改變下一輪實驗。</span></li>
+    <li><input type="checkbox" data-key="ev5"><span>你的 code ownership list：repo/module/commit/config/dashboard。</span></li>
+    <li><input type="checkbox" data-key="ev6"><span>15 分鐘 SAM 3D technical talk，清楚標 team vs personal ownership。</span></li>
+    <li><input type="checkbox" data-key="ev7"><span>一頁 robotics proposal + 5 分鐘口頭版本。</span></li>
+  </ul>
+</section>
+
+<section class="card" id="todo">
+  <h2>10. Todo List：按優先順序執行</h2>
+
+  <details open>
+    <summary>Phase 1 — 48 小時：把事實找回來</summary>
+    <div class="detail-body">
+      <ul class="checklist">
+        <li><input type="checkbox" data-key="t1"><span><b>重讀 main paper + supplement：</b>自己手畫 architecture、training stages、data engine、eval；不看 paper 能講 10 分鐘。</span></li>
+        <li><input type="checkbox" data-key="t2"><span><b>建立 ownership ledger：</b>列出你直接做的 code、configs、runs、datasets、decisions、documents；每項標 Green/Yellow/Team-only。</span></li>
+        <li><input type="checkbox" data-key="t3"><span><b>搜尋數字：</b>experiment dashboard、ablation deck、weekly posts、commit history；先找到兩個可歸因 metric。</span></li>
+        <li><input type="checkbox" data-key="t4"><span><b>選一個 canonical run：</b>完整重建 input→loss→training schedule→checkpoint→eval。</span></li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Phase 2 — 第 1 週：做成可面試的故事</summary>
+    <div class="detail-body">
+      <ul class="checklist">
+        <li><input type="checkbox" data-key="t5"><span>完成 Case Study A：model capability intervention。</span></li>
+        <li><input type="checkbox" data-key="t6"><span>完成 Case Study B：training/scale/debug intervention。</span></li>
+        <li><input type="checkbox" data-key="t7"><span>寫 30 秒、2 分鐘、15 分鐘三版；錄音並刪掉模糊字眼（helped、supported、worked on）。</span></li>
+        <li><input type="checkbox" data-key="t8"><span>為每個 <i>I owned / designed / led</i> 準備證據；沒有證據則降級成 collaborated / contributed。</span></li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Phase 3 — 第 2–3 週：補 modeling / training 手感</summary>
+    <div class="detail-body">
+      <ul class="checklist">
+        <li><input type="checkbox" data-key="t9"><span><b>讀懂並能實作：</b>rectified flow training loop、CFG、DPO-for-flow 的核心數學。</span></li>
+        <li><input type="checkbox" data-key="t10"><span><b>小型 end-to-end experiment：</b>action-conditioned video/future-latent 或小型 diffusion policy；自己寫 model、loss、trainer、eval。</span></li>
+        <li><input type="checkbox" data-key="t11"><span>至少做 3 個 ablation：representation、objective、data mixture；記錄 negative result。</span></li>
+        <li><input type="checkbox" data-key="t12"><span>熟悉 large-run diagnostics：loss by modality、gradient norm、throughput、data skew、checkpoint regression。</span></li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Phase 4 — 第 3–4 週：Robotics bridge</summary>
+    <div class="detail-body">
+      <ul class="checklist">
+        <li><input type="checkbox" data-key="t13"><span>完成一頁 action-conditioned physical scene model proposal。</span></li>
+        <li><input type="checkbox" data-key="t14"><span>準備 action representation 比較：absolute / delta / chunk / latent / cross-embodiment。</span></li>
+        <li><input type="checkbox" data-key="t15"><span>準備 offline→online evaluation 設計：success、contact、state change、novel task、failure recovery。</span></li>
+        <li><input type="checkbox" data-key="t16"><span>做三場 mock：Google 偏 full lifecycle；NVIDIA 偏 multimodal/scaling；OpenAI 偏 research taste/autonomy。</span></li>
+      </ul>
+    </div>
+  </details>
+
+  <h3>本週最小可行清單（只做五件）</h3>
+  <ol>
+    <li>找出兩個你的 ablation 數字。</li>
+    <li>選一個 training run，寫出一頁完整 run anatomy。</li>
+    <li>寫 exact ownership 2 分鐘版本。</li>
+    <li>準備一個 debug story。</li>
+    <li>完成 robotics proposal 初稿。</li>
+  </ol>
+</section>
+
+<section class="card" id="scorecard">
+  <h2>11. Interview Readiness Scorecard</h2>
+  <p>每項自評 0–3。<span class="score">0</span> 沒有、<span class="score">1</span> 能概述、<span class="score">2</span> 能被追問 10 分鐘、<span class="score">3</span> 有 code + causal evidence。</p>
+  <table>
+    <tr><th>能力</th><th>達到 3 分的標準</th><th>目前分數 / 筆記</th></tr>
+    <tr><td>Architecture understanding</td><td>白板 MoT、flow objective、conditioning、texture/refinement，能批判 trade-off。</td><td><textarea class="saved" data-key="s1" placeholder="0–3 + notes"></textarea></td></tr>
+    <tr><td>Exact code ownership</td><td>指出實際 module/commit/config，能解釋設計與測試。</td><td><textarea class="saved" data-key="s2" placeholder="0–3 + notes"></textarea></td></tr>
+    <tr><td>Training/debug</td><td>一個完整 run + 一個 failure debug，包含 instrumentation。</td><td><textarea class="saved" data-key="s3" placeholder="0–3 + notes"></textarea></td></tr>
+    <tr><td>Causal ablations</td><td>兩個由你主導、固定 confounders、有數字和 interpretation 的實驗。</td><td><textarea class="saved" data-key="s4" placeholder="0–3 + notes"></textarea></td></tr>
+    <tr><td>Scale judgment</td><td>能談 marginal data value、mixture、quality、compute、saturation，而非只報資料量。</td><td><textarea class="saved" data-key="s5" placeholder="0–3 + notes"></textarea></td></tr>
+    <tr><td>Robotics translation</td><td>具體 action/world-model proposal + decisive experiment + rollout eval。</td><td><textarea class="saved" data-key="s6" placeholder="0–3 + notes"></textarea></td></tr>
+    <tr><td>Research autonomy</td><td>能提出下一題、說明 why now、風險、negative result 及 6–12 月 roadmap。</td><td><textarea class="saved" data-key="s7" placeholder="0–3 + notes"></textarea></td></tr>
+  </table>
+  <div class="callout"><b>Ready bar：</b>Google/NVIDIA model-focused RE：大多數項 ≥2，training/debug 與 scale 至少一項 3。OpenAI/Google RS：causal ablation、research autonomy、implementation 至少各有一項接近 3。</div>
+</section>
+
+<section class="card" id="sources">
+  <h2>12. Sources 與閱讀順序</h2>
+  <ol class="sources">
+    <li><b>SAM 3D main paper (CVPR 2026)</b> — architecture、multi-stage recipe、main results：<a href="https://openaccess.thecvf.com/content/CVPR2026/html/Chen_SAM_3D_3Dfy_Anything_in_Images_CVPR_2026_paper.html" target="_blank">CVF paper page</a> / <a href="https://arxiv.org/abs/2511.16624" target="_blank">arXiv</a></li>
+    <li><b>SAM 3D supplement</b> — MoT/flow/DPO/distillation details、hyperparameters、rotation/pointmap/data-engine ablations、limitations：<a href="https://openaccess.thecvf.com/content/CVPR2026/supplemental/Chen_SAM_3D_3Dfy_CVPR_2026_supplemental.pdf" target="_blank">PDF</a></li>
+    <li><b>Meta project overview</b> — real-world data barrier、product framing：<a href="https://ai.meta.com/blog/sam-3d/" target="_blank">Meta AI</a></li>
+    <li><b>Google DeepMind — Embodied Agents RE</b> — robotics infrastructure、distributed training、evaluation、full lifecycle：<a href="https://www.google.com/about/careers/applications/jobs/results/89778229723701958-research-engineer-embodied-agents-deepmind" target="_blank">Google Careers</a></li>
+    <li><b>Google DeepMind — Robotics / Embodied AI RS</b> — embodied VLM/VLA training、simulators、real robots：<a href="https://www.google.com/about/careers/applications/jobs/results/78888146871165638-research-scientist-robotics-embodied-ai-deepmind" target="_blank">Google Careers</a>（職缺可能下架，能力訊號仍可作參考）</li>
+    <li><b>NVIDIA GEAR / multimodal robotics roles</b> — foundation-model training、generalist embodied agents：<a href="https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/Senior-Research-Scientist--Multimodal-Foundation-Models-and-Robotics_JR2006106" target="_blank">NVIDIA Careers</a></li>
+    <li><b>NVIDIA world-model evaluation</b> — evaluation、benchmarking、diagnostics：<a href="https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Senior-Research-Manager--World-Model-Evaluation_JR2019461" target="_blank">NVIDIA Careers</a></li>
+    <li><b>OpenAI Research Scientist</b> — generalizable ideas at scale、independent research agenda、high-performance implementation：<a href="https://openai.com/careers/research-scientist-san-francisco/" target="_blank">OpenAI Careers</a></li>
+    <li><b>OpenAI Robotics Software / Simulation Realism</b> — full model stack、data/eval、quantitative sim→real loop：<a href="https://openai.com/careers/robotics-software-engineer-san-francisco/" target="_blank">Robotics Software</a> / <a href="https://openai.com/careers/simulation-realism-engineer-san-francisco/" target="_blank">Simulation Realism</a></li>
+  </ol>
+  <p class="small">文件中的 paper-level技術描述以 main paper / supplement 為準；「你的 ownership」欄位是待你用內部紀錄補齊的工作區，不應憑印象或為面試而杜撰。</p>
+</section>
+
+<footer>Standalone HTML · 勾選與筆記儲存在瀏覽器 localStorage，不會上傳。</footer>
+</main>
+</div>
+</div>
+<script>
+  const detailsEls=[...document.querySelectorAll('details')];
+  function toggleAll(open){detailsEls.forEach(d=>d.open=open)}
+  document.querySelectorAll('[data-key]').forEach(el=>{
+    const k='sam3d-playbook:'+el.dataset.key;
+    if(el.type==='checkbox'){
+      el.checked=localStorage.getItem(k)==='1';
+      el.addEventListener('change',()=>localStorage.setItem(k,el.checked?'1':'0'));
+    }else{
+      el.value=localStorage.getItem(k)||'';
+      el.addEventListener('input',()=>localStorage.setItem(k,el.value));
+    }
+  });
+  function resetSaved(){
+    if(!confirm('確定清除本頁所有勾選與筆記？')) return;
+    Object.keys(localStorage).filter(k=>k.startsWith('sam3d-playbook:')).forEach(k=>localStorage.removeItem(k));
+    document.querySelectorAll('[data-key]').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Distributed Training 面試速記</title>
+<style>
+:root{
+  --bg:#f6f8fc;
+  --card:#fff;
+  --text:#182230;
+  --muted:#667085;
+  --line:#d9e1ea;
+  --navy:#101828;
+  --blue:#2563eb;
+  --purple:#7c3aed;
+  --orange:#ea580c;
+  --green:#059669;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:
+    radial-gradient(circle at top left,#eaf2ff 0,transparent 28rem),
+    radial-gradient(circle at top right,#f4ebff 0,transparent 24rem),
+    var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",Arial,sans-serif;
+  line-height:1.65;
+}
+.wrap{max-width:1060px;margin:auto;padding:28px 20px 60px}
+.hero{
+  color:white;
+  background:linear-gradient(135deg,#0f172a,#1f2937);
+  border-radius:24px;
+  padding:34px;
+  box-shadow:0 12px 34px rgba(15,23,42,.16);
+}
+.hero h1{margin:0 0 8px;font-size:clamp(30px,4vw,46px);line-height:1.15}
+.hero p{margin:0;color:#d0d5dd;font-size:18px}
+.mantra{
+  margin-top:20px;
+  padding:14px 16px;
+  border-radius:14px;
+  background:rgba(255,255,255,.09);
+  border:1px solid rgba(255,255,255,.15);
+  font-weight:800;
+  font-size:20px;
+}
+section{
+  margin-top:24px;
+  background:var(--card);
+  border:1px solid #e5eaf0;
+  border-radius:20px;
+  padding:24px;
+  box-shadow:0 8px 26px rgba(31,41,55,.07);
+}
+h2{margin:0 0 14px;font-size:28px}
+h3{margin:0 0 8px;font-size:20px}
+.kicker{
+  color:#475467;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  font-size:13px;
+  margin-bottom:5px;
+}
+.diagram{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  white-space:pre;
+  overflow-x:auto;
+  background:#0f172a;
+  color:#e5e7eb;
+  border-radius:16px;
+  padding:17px 18px;
+  line-height:1.55;
+  font-size:14px;
+}
+.distance{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  margin-top:16px;
+}
+.item{
+  border:1px solid var(--line);
+  border-top-width:6px;
+  border-radius:16px;
+  padding:16px;
+  background:#fff;
+}
+.dp{border-top-color:var(--blue)}
+.fsdp{border-top-color:var(--purple)}
+.pp{border-top-color:var(--orange)}
+.tp{border-top-color:var(--green)}
+.badge{
+  display:inline-block;
+  padding:3px 9px;
+  border-radius:999px;
+  background:#f2f4f7;
+  font-size:12px;
+  font-weight:800;
+  margin-bottom:8px;
+}
+.small{color:var(--muted);font-size:14px}
+.arrowline{
+  margin:16px 0 0;
+  text-align:center;
+  font-weight:800;
+  color:#344054;
+  letter-spacing:.03em;
+}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{
+  border:1px solid var(--line);
+  border-radius:16px;
+  padding:17px;
+  background:#fff;
+}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{padding:11px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f8fafc;font-size:14px}
+.callout{
+  border-left:5px solid var(--navy);
+  background:#f8fafc;
+  border-radius:12px;
+  padding:13px 15px;
+  margin-top:14px;
+}
+details{
+  border:1px solid var(--line);
+  border-radius:13px;
+  padding:11px 13px;
+  margin:9px 0;
+  background:#fff;
+}
+summary{cursor:pointer;font-weight:800}
+code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  background:#f2f4f7;
+  border-radius:6px;
+  padding:2px 6px;
+}
+.footer{text-align:center;color:var(--muted);font-size:13px;margin-top:24px}
+@media(max-width:850px){
+  .distance{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px){
+  .distance,.grid{grid-template-columns:1fr}
+  .hero,section{padding:20px}
+}
+@media print{
+  body{background:white}
+  .hero,section{box-shadow:none}
+  .wrap{max-width:none;padding:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker" style="color:#98a2b3">Distributed Training Interview Cheat Sheet</div>
+  <h1>DP / FSDP / PP / TP</h1>
+  <p>只記分工、通信、拓撲與常見配置。</p>
+  <div class="mantra">DP 切資料，FSDP 切狀態；PP 切層間，TP 切層內。</div>
+</header>
+
+<section>
+  <div class="kicker">1. Master Map</div>
+  <h2>多張 GPU 怎麼分工？</h2>
+  <div class="diagram">                    多張 GPU 怎麼分工？
+                           │
+          ┌────────────────┴────────────────┐
+          │                                 │
+      切「資料」                         切「模型」
+          │                                 │
+         DP                 ┌───────────────┼───────────────┐
+                            │               │               │
+                        切模型狀態       切同一層        切不同層
+                         FSDP              TP              PP</div>
+</section>
+
+<section>
+  <div class="kicker">2. Far → Near</div>
+  <h2>按照通信距離，由遠到近記</h2>
+  <div class="arrowline">跨 replica / 跨 node　→　跨 node / 多 GPU　→　跨 stage　→　node 內高速互連</div>
+
+  <div class="distance">
+    <div class="item dp">
+      <span class="badge">DP</span>
+      <h3>切資料</h3>
+      <p>每個 replica 拿不同 batch shard，但模型完整複製。</p>
+      <p class="small"><strong>常放：</strong>跨 replicas、跨 nodes。</p>
+      <p class="small"><strong>通信：</strong>gradient <code>all-reduce</code>。</p>
+    </div>
+
+    <div class="item fsdp">
+      <span class="badge">FSDP</span>
+      <h3>切模型狀態</h3>
+      <p>不同 GPU 處理不同 data，同時 shard parameters、gradients、optimizer states。</p>
+      <p class="small"><strong>常放：</strong>跨 node 或多 GPU。</p>
+      <p class="small"><strong>通信：</strong>parameter <code>all-gather</code>；gradient <code>reduce-scatter</code>。</p>
+    </div>
+
+    <div class="item pp">
+      <span class="badge">PP</span>
+      <h3>切不同 layers</h3>
+      <p>每個 stage 負責一段連續 layers，同一 microbatch 依序流過各 stage。</p>
+      <p class="small"><strong>常放：</strong>跨 node 或跨 GPU stages。</p>
+      <p class="small"><strong>通信：</strong>forward 傳 activation；backward 傳 activation gradient。</p>
+    </div>
+
+    <div class="item tp">
+      <span class="badge">TP</span>
+      <h3>切同一層</h3>
+      <p>多張 GPU 一起算同一個 layer，例如分 attention heads 或 hidden dimension。</p>
+      <p class="small"><strong>常放：</strong>node 內 NVLink / NVSwitch。</p>
+      <p class="small"><strong>通信：</strong>每層頻繁 all-reduce / all-gather / reduce-scatter。</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>拓撲口訣：</strong>
+    高頻通信放近，低頻通信放遠。TP 最敏感，所以通常留在 node 內。
+  </div>
+</section>
+
+<section>
+  <div class="kicker">3. Collective Communication</div>
+  <h2>三個通信操作的意思</h2>
+
+  <div class="grid">
+    <div class="card">
+      <h3>All-Reduce</h3>
+      <div class="diagram">GPU 0: [1, 2]
+GPU 1: [3, 4]
+
+sum → [4, 6]
+
+GPU 0: [4, 6]
+GPU 1: [4, 6]</div>
+      <p><strong>加總後，每個 GPU 都拿完整結果。</strong></p>
+      <p class="small">典型：DDP 同步 gradients。</p>
+    </div>
+
+    <div class="card">
+      <h3>All-Gather</h3>
+      <div class="diagram">GPU 0: [A, B]
+GPU 1: [C, D]
+
+GPU 0: [A, B, C, D]
+GPU 1: [A, B, C, D]</div>
+      <p><strong>把不同 shards 拼起來，每個 GPU 都拿完整版。</strong></p>
+      <p class="small">典型：FSDP 暫時取得完整 layer parameters。</p>
+    </div>
+
+    <div class="card">
+      <h3>Reduce-Scatter</h3>
+      <div class="diagram">GPU 0: [1, 2, 3, 4]
+GPU 1: [10,20,30,40]
+
+reduce → [11,22,33,44]
+
+GPU 0: [11,22]
+GPU 1: [33,44]</div>
+      <p><strong>先加總，再把總結果分片給不同 GPU。</strong></p>
+      <p class="small">典型：FSDP 將 gradients 加總後分片保存。</p>
+    </div>
+
+    <div class="card">
+      <h3>PP 的 point-to-point</h3>
+      <div class="diagram">Forward:
+Stage 0 ── activation h ──→ Stage 1
+
+Backward:
+Stage 0 ←── dL/dh ─────── Stage 1</div>
+      <p><strong>PP 通常不是 collective，而是 stage-to-stage send/receive。</strong></p>
+    </div>
+  </div>
+
+  <div class="callout">
+    All-reduce = 加起來，人人都有；All-gather = 拼起來，人人都有；Reduce-scatter = 加起來，每人一片。
+  </div>
+</section>
+
+<section>
+  <div class="kicker">4. Eight-GPU Examples</div>
+  <h2>8 張 GPU 怎麼切？</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>情境</th>
+        <th>配置</th>
+        <th>直覺</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>模型單卡放得下，只要 throughput</td>
+        <td><code>DP = 8</code></td>
+        <td>8 個完整 replicas，各拿不同 data。</td>
+      </tr>
+      <tr>
+        <td>模型單卡放不下，但 shard states 後可放</td>
+        <td><code>FSDP = 8</code></td>
+        <td>8 張卡 shard model states，各自仍處理不同 data。</td>
+      </tr>
+      <tr>
+        <td>單一 layer 很大，需要 8 卡合作</td>
+        <td><code>TP = 8</code></td>
+        <td>8 張卡一起算同一層，最好都在同一 node。</td>
+      </tr>
+      <tr>
+        <td>模型太深，分成 4 個 pipeline stages</td>
+        <td><code>PP = 4</code>，每 stage 2 GPUs</td>
+        <td>每 stage 負責一段 layers；stage 內可再做 TP=2。</td>
+      </tr>
+      <tr>
+        <td>常見混合</td>
+        <td><code>TP = 2, PP = 2, DP = 2</code></td>
+        <td>2×2×2 = 8 GPUs。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="diagram" style="margin-top:14px">TP=2, PP=2, DP=2
+
+Replica 0:
+  Stage 0: GPU 0–1  (TP=2)
+  Stage 1: GPU 2–3  (TP=2)
+
+Replica 1:
+  Stage 0: GPU 4–5  (TP=2)
+  Stage 1: GPU 6–7  (TP=2)</div>
+</section>
+
+<section>
+  <div class="kicker">5. Common LLM Layouts</div>
+  <h2>LLM 常見組合</h2>
+
+  <div class="grid">
+    <div class="card">
+      <h3>模型一個 node 放得下</h3>
+      <div class="diagram">node 內：TP
+node 間：DP / FSDP</div>
+      <p>每個 node 可以成為一個 model replica，提高 throughput。</p>
+    </div>
+
+    <div class="card">
+      <h3>模型一個 node 放不下</h3>
+      <div class="diagram">node 內：TP
+node 間：PP
+多條 pipeline 之間：DP / FSDP</div>
+      <p>最典型的 3D parallelism：<code>TP × PP × DP</code>。</p>
+    </div>
+  </div>
+
+  <div class="diagram" style="margin-top:14px">例：64 GPUs
+
+TP = 8
+PP = 2
+DP = 4
+
+8 × 2 × 4 = 64
+
+每 8 張 GPU：一個 TP group
+2 個 TP groups：一條 2-stage pipeline
+整條 pipeline：複製 4 份做 DP</div>
+</section>
+
+<section>
+  <div class="kicker">6. Active Recall</div>
+  <h2>自我檢測 Q&A</h2>
+
+  <details>
+    <summary>Q1：DP 和 FSDP 都會切 batch 嗎？</summary>
+    <p>會。兩者都屬於 data parallel。DP 每張卡保留完整模型；FSDP 另外 shard model states。</p>
+  </details>
+
+  <details>
+    <summary>Q2：TP 和 PP 的 GPU 是否共同處理同一份 microbatch？</summary>
+    <p>是。TP 合作算同一層；PP 讓同一 microbatch 依序通過不同 layer stages。</p>
+  </details>
+
+  <details>
+    <summary>Q3：為什麼 TP 通常放 node 內？</summary>
+    <p>因為 TP 幾乎每一層都要 collective communication，最依賴高頻寬、低延遲互連。</p>
+  </details>
+
+  <details>
+    <summary>Q4：FSDP forward 前為什麼要 all-gather？</summary>
+    <p>因為每張 GPU 平時只保留 parameter shard；算某層前要暫時拼出完整 parameters。</p>
+  </details>
+
+  <details>
+    <summary>Q5：FSDP backward 為什麼常用 reduce-scatter？</summary>
+    <p>先將不同 data shard 產生的 gradients 加總，再讓每張 GPU 只保存自己的 gradient shard。</p>
+  </details>
+
+  <details>
+    <summary>Q6：PP forward / backward 分別傳什麼？</summary>
+    <p>Forward 傳 activation；backward 傳 activation gradient <code>dL/dh</code>。</p>
+  </details>
+
+  <details>
+    <summary>Q7：兩個 node，模型一個 node 放得下，怎麼選？</summary>
+    <p>通常 node 內需要時做 TP，node 間用 DP 或 FSDP。</p>
+  </details>
+
+  <details>
+    <summary>Q8：兩個 node，模型一個 node 放不下，怎麼選？</summary>
+    <p>通常 node 內 TP，node 間 PP。</p>
+  </details>
+</section>
+
+<section>
+  <div class="kicker">Final Card</div>
+  <h2>最後只背這些</h2>
+  <div class="diagram">DP   = 切 data，gradient all-reduce
+FSDP = 切 states，parameter all-gather + gradient reduce-scatter
+PP   = 切不同 layers，傳 activation / activation gradient
+TP   = 切同一 layer，頻繁 collective，通常 node 內
+
+遠 → 近：
+DP → FSDP → PP → TP
+
+高頻通信放近，低頻通信放遠。</div>
+</section>
+
+<div class="footer">Distributed Training Interview Cheat Sheet</div>
+</div>
+</body>
+</html>
