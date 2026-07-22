@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS336 Lecture 01 · 課程介紹 & Tokenization · Interview Notes</title>
+<style>
+:root {
+  --bg:#f8fafc; --card:#ffffff; --text:#111827; --muted:#64748b; --border:#e5e7eb;
+  --accent:#7c3aed; --amber:#b45309; --coral:#b91c1c; --teal:#0e5566; --emerald:#059669;
+  --code-bg:#0b1020; --code-head:#111827;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;
+}
+.page { max-width:1120px; margin:0 auto; padding:32px 18px 78px; }
+.hero,.card {
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  padding:26px; margin:18px 0; box-shadow:0 8px 22px rgba(15,23,42,.05);
+}
+.hero { background:linear-gradient(135deg,#f5f3ff,#fff); }
+h1 { font-size:34px; line-height:1.2; margin:0 0 12px; }
+h2 { font-size:24px; line-height:1.25; margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+h2 .sect {
+  display:inline-block; background:#7c3aed; color:#fff; font-size:13px; padding:3px 10px;
+  border-radius:8px; margin-right:8px; vertical-align:middle; letter-spacing:.08em;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+}
+h2.priority .sect { background:#dc2626; }
+h3 { font-size:19px; margin:22px 0 8px; }
+h4 { font-size:15px; margin:14px 0 6px; color:var(--teal); font-weight:700; }
+p { margin:12px 0; }
+ul,ol { padding-left:24px; }
+li { margin:6px 0; }
+code:not(pre code) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#eef2ff; color:#1e3a8a; padding:2px 5px; border-radius:5px; font-size:.92em;
+}
+.math {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#f8fafc; border:1px solid var(--border); padding:10px 12px; border-radius:10px;
+  overflow-x:auto; white-space:nowrap; margin:10px 0; font-size:14px;
+}
+.ascii {
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  background:#0f172a; color:#e2e8f0; padding:14px 16px; border-radius:10px;
+  overflow-x:auto; white-space:pre; margin:12px 0; font-size:12.5px; line-height:1.55;
+}
+.ascii .hi { color:#fbbf24; font-weight:700; }
+.ascii .ok { color:#34d399; font-weight:700; }
+.ascii .no { color:#f87171; font-weight:700; }
+.ascii .m  { color:#94a3b8; font-style:italic; }
+.ascii .em { color:#fca5a5; font-weight:700; }
+table { width:100%; border-collapse:collapse; margin:14px 0; font-size:14.5px; }
+th,td { border:1px solid var(--border); padding:10px 12px; vertical-align:top; }
+th { background:#f1f5f9; text-align:left; }
+.note { background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; margin:10px 0; }
+.good { background:#ecfdf5; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; margin:10px 0; }
+.warn { background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; padding:12px 14px; margin:10px 0; }
+.tldr { background:#f5f3ff; border:1px solid #ddd6fe; border-radius:12px; padding:12px 14px; margin:14px 0 4px; }
+.tldr b { color:#5b21b6; }
+.priority-box {
+  background:linear-gradient(135deg, #fef2f2 0%, #fff 100%);
+  border:2px solid #fecaca; border-radius:14px; padding:16px 18px; margin:14px 0;
+}
+.priority-box .prio-num {
+  display:inline-block; background:#dc2626; color:#fff; padding:2px 10px; border-radius:6px;
+  font-size:12px; font-weight:800; margin-right:8px; vertical-align:middle;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+}
+.priority-box h3 { margin-top:0; color:#991b1b; }
+.pill { display:inline-block; background:#ede9fe; color:#5b21b6; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:800; margin:3px 4px 3px 0; }
+.pill.priority { background:#fee2e2; color:#991b1b; }
+.pill.covered { background:#dcfce7; color:#166534; }
+.qbox { background:#fef3c7; border-left:4px solid #b45309; padding:10px 14px; border-radius:8px; margin:10px 0; font-size:14.5px; }
+.qbox b { color:#92400e; }
+.toc a { display:block; padding:6px 8px; color:#334155; text-decoration:none; border-radius:6px; }
+.toc a:hover { background:#f1f5f9; color:#5b21b6; }
+.toc-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:4px 16px; }
+@media (max-width: 720px) { .toc-grid { grid-template-columns:1fr; } }
+.tag-inline { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; margin-left:6px; vertical-align:middle; letter-spacing:.05em; }
+.tag-inline.must-know { background:#fee2e2; color:#991b1b; }
+.tag-inline.nice { background:#e0e7ff; color:#3730a3; }
+.tag-inline.done { background:#dcfce7; color:#166534; }
+.formula-card {
+  background:#fefce8; border:2px solid #fde047; border-radius:12px;
+  padding:16px 18px; margin:14px 0; text-align:center;
+}
+.formula-card .big {
+  font-size:22px; font-weight:700; color:#854d0e;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  margin:8px 0;
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="hero">
+<h1>CS336 · Lecture 01 <br>課程介紹 & Tokenization</h1>
+<p>Stanford CS336 (Spring 2025) 第 1 集重點整理 + <strong>面試優先複習清單</strong>。這集是純 lecture，主軸是 (1) 為什麼要親手蓋 LM，(2) BPE tokenizer 深入。Percy Liang 主講，79 分鐘。</p>
+<div>
+<span class="pill">Course philosophy</span>
+<span class="pill">Historical timeline</span>
+<span class="pill">BPE tokenization</span>
+<span class="pill priority">面試優先: BPE</span>
+<span class="pill priority">面試優先: Chinchilla</span>
+<span class="pill priority">面試優先: GQA/MLA/MoE</span>
+</div>
+</section>
+
+<section class="card toc">
+<h2>目錄</h2>
+<div class="toc-grid">
+<a href="#tldr">🎯 30 秒總結</a>
+<a href="#philosophy">1. 課程哲學：Understanding via Building</a>
+<a href="#three-knowledge">2. 三種知識的可轉移性</a>
+<a href="#timeline">3. LM 歷史時間線</a>
+<a href="#logistics">4. 課程結構與作業</a>
+<a href="#tokenization">5. Tokenization 技術核心</a>
+<a href="#bpe">6. BPE 演算法拆解</a>
+<a href="#priority">🔴 面試三大優先補洞</a>
+<a href="#cheat">🃏 Cheat Sheet</a>
+</div>
+</section>
+
+<!-- ======================== TL;DR ======================== -->
+<section class="card" id="tldr">
+<h2><span class="sect">TL;DR</span> 30 秒總結</h2>
+
+<div class="good">
+<b>Lecture 1 兩件事：</b><br>
+① <strong>Course meta</strong>: 為什麼要親手蓋 LM、三種知識、LM 歷史、5 個 assignment、efficiency 是核心設計驅動<br>
+② <strong>Tokenization</strong>: 為什麼需要 tokenize、四種粒度 (char/byte/word/BPE) 對比、BPE 演算法完整拆解
+</div>
+
+<div class="tldr">
+<b>你要帶走的一句話：</b>Neural net 只吃整數，字串→整數的橋是 tokenizer；<strong>BPE 是統計驅動的折衷方案</strong>——不是最漂亮的方法，是「必要之惡」(a necessary evil)。所有現代 LLM 都用 byte-level BPE。
+</div>
+</section>
+
+<!-- ======================== Course Philosophy ======================== -->
+<section class="card" id="philosophy">
+<h2><span class="sect">§1</span> 課程哲學：Understanding via Building</h2>
+
+<h3>Percy Liang 的核心論點：研究者正在跟底層技術脫節</h3>
+<table>
+<thead><tr><th>時代</th><th>典型研究者做什麼</th></tr></thead>
+<tbody>
+<tr><td>8 年前</td><td>自己 implement + train model</td></tr>
+<tr><td>6 年前</td><td>下載 BERT、fine-tune 一下</td></tr>
+<tr><td>今天</td><td>prompt GPT-4 / Claude / Gemini</td></tr>
+</tbody>
+</table>
+
+<h3>抽象是漏的 (leaky abstractions)</h3>
+<p>你以為你懂 <code>model.generate(prompt)</code>，但真的做 research 時，你會遇到：</p>
+<ul>
+<li>「為什麼 model 對這個 prompt 反常？」→ 需要懂 tokenizer</li>
+<li>「為什麼訓練 loss 曲線奇怪？」→ 需要懂 optimizer + LR schedule</li>
+<li>「為什麼 fine-tune 沒效果？」→ 需要懂 loss 設計 + data distribution</li>
+</ul>
+<p>光呼叫 API 這些都碰不到。<strong>要親手蓋一遍</strong>才會有 debug 的直覺。</p>
+
+<h3>行業規模驚人</h3>
+<div class="ascii">
+GPT-4:      ~1.8T parameters (謠傳)
+Training:   ~$100M cost
+xAI Colossus:  超大 cluster
+Stargate:    $500B 投資
+Frontier details:  <span class="no">全部沒公開</span>
+</div>
+<p>學術界只能從公開資訊逆向。這門課就是幫你建構「即使不知道細節，也能推斷合理設計」的能力。</p>
+
+<div class="note">
+<b>"More is different" (Percy 的重點警告)</b>：小 model (&lt;1B) 的行為<strong>不代表</strong> frontier model。例如：
+<ul>
+<li>Attention/MLP 的 FLOP 比例會隨規模改變</li>
+<li>Emergent behavior 只在大規模出現</li>
+<li>小 model 的 recipe 直接放大常常 fail</li>
+</ul>
+</div>
+</section>
+
+<!-- ======================== Three Knowledge ======================== -->
+<section class="card" id="three-knowledge">
+<h2><span class="sect">§2</span> 三種知識，可轉移程度不同</h2>
+
+<table>
+<thead><tr><th>知識類型</th><th>例子</th><th>能 transfer 到 frontier 嗎</th></tr></thead>
+<tbody>
+<tr>
+  <td><b>Mechanics</b></td>
+  <td>Transformer 結構、parallelism 演算法、BPE、backprop</td>
+  <td>✅ 完全</td>
+</tr>
+<tr>
+  <td><b>Mindset</b></td>
+  <td>認真對待 scaling、硬體效率導向、bitter lesson</td>
+  <td>✅ 完全</td>
+</tr>
+<tr>
+  <td><b>Intuitions</b></td>
+  <td>資料 mix 比例、model 大小抉擇、超參數手感</td>
+  <td>⚠️ 部分（小規模的 intuition 不一定套到大規模）</td>
+</tr>
+</tbody>
+</table>
+
+<h3>Bitter Lesson (Rich Sutton) 的重述</h3>
+<div class="formula-card">
+<div class="big">accuracy = efficiency × resources</div>
+<p style="margin:6px 0 0; font-size:13px; color:#78716c;">兩個乘積，資源夠但效率差 = 沒用；效率好但沒資源 = 打不過。這門課專門教「效率」那一半。</p>
+</div>
+
+<div class="tldr">
+<b>面試短答：</b>Bitter lesson 說「能 scale 的演算法勝出」。CS336 的框架是 <code>accuracy = efficiency × resources</code>——在資源固定的前提下，<strong>每一個設計決定都是為了 efficiency</strong>。這也是為什麼你會看到那麼多 kernel 優化、parallelism 策略、compression tricks。
+</div>
+</section>
+
+<!-- ======================== Historical Timeline ======================== -->
+<section class="card" id="timeline">
+<h2><span class="sect">§3</span> LM 歷史時間線</h2>
+<p>Percy 花 15 分鐘掃過整個 LM 發展史。<strong>面試不會考細節但概念要有</strong>。</p>
+
+<div class="ascii">
+<span class="hi">Pre-neural</span>
+──────────────
+1950  Shannon (資訊理論、n-gram 的祖先)
+2007  Brants et al. (大規模 n-gram, Google 翻譯)
+
+<span class="hi">Neural 元素登場 (2010s)</span>
+────────────────────────────
+2003  Bengio (neural LM)
+2014  Seq2Seq (Sutskever)
+2014  Attention (Bahdanau)
+2015  Adam
+2017  <span class="em">Transformer</span> (Vaswani et al.)
+2017  MoE (Shazeer et al.)
+2018  GPipe, ZeRO, Megatron-LM  <span class="m">← model parallelism 三巨頭</span>
+
+<span class="hi">Foundation models</span>
+────────────────────
+2018  <span class="em">ELMo</span>  (context embedding)
+2018  <span class="em">BERT</span>  (encoder pretrained)
+2020  T5    (encoder-decoder unified)
+
+<span class="hi">Scaling era</span>
+──────────────
+2019  GPT-2
+2020  <span class="em">Kaplan scaling laws</span>   <span class="m">← "越大越好, data 差不多就行"</span>
+2020  GPT-3
+2022  PaLM
+2022  <span class="em">Chinchilla</span>            <span class="m">← 修正: N 和 D 要一起 scale, D*/N* ≈ 20</span>
+
+<span class="hi">開源浪潮</span>
+──────────
+The Pile → GPT-J → OPT → BLOOM → Llama → Qwen → DeepSeek → OLMo
+
+<span class="hi">開放程度分級</span>
+────────────────
+Closed        (GPT-4o, Claude 3.7)
+Open-weight   (DeepSeek, Llama)
+Open-source   (OLMo — code + data 全開)
+
+<span class="hi">今日 frontier</span>
+────────────────
+o3, Claude 3.7 Sonnet, Grok 3, Gemini 2.5, Llama 3.3,
+DeepSeek R1, Qwen 2.5 Max, Hunyuan-T1
+</div>
+
+<div class="note">
+<b>能記住三個轉折點就夠：</b><br>
+① <strong>2017 Transformer</strong> — 所有現代 LLM 的架構起點<br>
+② <strong>2020 Kaplan → 2022 Chinchilla</strong> — 「越大越好」→「N 和 D 要一起 scale」<br>
+③ <strong>2023- 開源浪潮</strong> — Llama / DeepSeek / OLMo 讓學術界能追
+</div>
+</section>
+
+<!-- ======================== Logistics ======================== -->
+<section class="card" id="logistics">
+<h2><span class="sect">§4</span> 課程結構：5 大主題 · 5 個 Assignment</h2>
+<p>整門課圍繞<strong>「effiency 驅動一切」</strong>的原則，覆蓋 LM 完整生命週期。</p>
+
+<h3>Basics</h3>
+<ul>
+<li><strong>Tokenization</strong>: BPE、tokenizer-free 方向 (ByT5, MegaByte, <span class="tag-inline nice">BLT</span>, T-FREE)</li>
+<li><strong>架構變體</strong>: Activation (ReLU, SwiGLU), Pos encoding (sinusoidal, RoPE), Norm (LN, RMSNorm), Pre/Post-norm, Dense vs MoE, Attention variants (full / sliding / linear / <span class="tag-inline must-know">GQA</span> / <span class="tag-inline must-know">MLA</span>), State-space (Hyena)</li>
+<li><strong>Training</strong>: Optimizer (AdamW, <span class="tag-inline nice">Muon</span>, <span class="tag-inline nice">SOAP</span>), LR schedule (cosine, WSD)</li>
+<li><strong>Assignment 1</strong>: BPE + Transformer + CrossEntropy + AdamW，訓練 TinyStories / OpenWebText</li>
+</ul>
+
+<h3>Systems</h3>
+<ul>
+<li><strong>Kernels</strong>: CUDA / Triton / CUTLASS / <span class="tag-inline nice">ThunderKittens</span>——核心是「minimize data movement」</li>
+<li><strong>Parallelism</strong>: Data / Tensor / Pipeline / Sequence, collective ops, sharding</li>
+<li><strong>Inference</strong>: <span class="tag-inline must-know">Prefill (compute-bound) vs Decode (memory-bound)</span>, speculative decoding, KV cache, batching, quantization</li>
+<li><strong>Assignment 2</strong>: Triton 手寫 fused RMSNorm, DDP, optimizer state sharding</li>
+</ul>
+
+<h3>Scaling Laws</h3>
+<ul>
+<li>Compute-optimal training</li>
+<li>Chinchilla rule: <span class="tag-inline must-know">D* ≈ 20·N*</span></li>
+<li><strong>Assignment 3</strong>: fit scaling law via training API</li>
+</ul>
+
+<h3>Data</h3>
+<ul>
+<li>目標能力：multilingual / code / math</li>
+<li>Evaluation: perplexity, MMLU, HellaSwag, GSM8K, AlpacaEval, IFEval, WildBench, LM-as-judge, RAG</li>
+<li>Curation: sources, licensing, formats</li>
+<li>Processing: HTML/PDF → text, quality filter, harm filter, dedup (Bloom filter, <span class="tag-inline nice">MinHash</span>)</li>
+<li>Common Crawl 被 Percy 形容為 <b>"a wasteland"</b></li>
+<li><strong>Assignment 4</strong>: Common Crawl processing + quality classifier + MinHash dedup</li>
+</ul>
+
+<h3>Alignment</h3>
+<ul>
+<li>Base model = 純 next-token predictor，align 才有用</li>
+<li><strong>SFT</strong>: (prompt, response) pairs. 小資料就能激發潛在能力 (LIMA)</li>
+<li>Feedback: preference data (A vs B), formal/learned verifiers</li>
+<li>演算法: <span class="tag-inline must-know">PPO</span> / <span class="tag-inline must-know">DPO</span> / <span class="tag-inline must-know">GRPO</span></li>
+<li><strong>Assignment 5</strong>: SFT + DPO + GRPO</li>
+</ul>
+
+<div class="warn">
+<b>學生評論：</b>「一個 assignment 的份量 = CS 224n 整學期」——這門課硬到出名。不給 scaffolding，只給 unit tests + adapter interface。
+</div>
+</section>
+
+<!-- ======================== Tokenization ======================== -->
+<section class="card" id="tokenization">
+<h2><span class="sect">§5</span> Tokenization 核心概念</h2>
+
+<h3>為什麼需要 tokenize？</h3>
+<p>Neural network 吃的是<strong>整數 ID</strong>，不是字串。要把 <code>"Hello, world"</code> 變成 <code>[15496, 11, 995]</code> 這種 tensor。</p>
+
+<h3>抽象介面</h3>
+<div class="math">class Tokenizer(ABC):</div>
+<div class="math">    def encode(self, string: str) -> list[int]: ...</div>
+<div class="math">    def decode(self, indices: list[int]) -> str: ...</div>
+
+<h3>兩個量化指標</h3>
+<ul>
+<li><strong>Vocabulary size</strong>: 可能的 token 總數（例如 GPT-4 tokenizer 大約 100K）</li>
+<li><strong>Compression ratio</strong>: bytes / tokens。越高越好（意味 sequence 越短）</li>
+</ul>
+
+<h3>四種粒度對比</h3>
+<table>
+<thead><tr><th>方法</th><th>詞彙表</th><th>Compression</th><th>OOV</th><th>問題</th></tr></thead>
+<tbody>
+<tr>
+  <td>Character (Unicode)</td>
+  <td>~150K</td>
+  <td>中</td>
+  <td>無</td>
+  <td>詞彙表巨大、多數字元罕見、序列長</td>
+</tr>
+<tr>
+  <td>Byte (UTF-8)</td>
+  <td>256</td>
+  <td><span style="color:#dc2626">1 (差)</span></td>
+  <td>無</td>
+  <td>Sequence 太長，attention O(N²) 爆炸</td>
+</tr>
+<tr>
+  <td>Word (regex)</td>
+  <td>無上限</td>
+  <td>好</td>
+  <td>常見</td>
+  <td>OOV / UNK / 詞彙表難控 / 新詞</td>
+</tr>
+<tr>
+  <td><b>BPE (subword)</b></td>
+  <td>可調</td>
+  <td>好</td>
+  <td>無</td>
+  <td>需要語料 train、切法非唯一</td>
+</tr>
+</tbody>
+</table>
+
+<div class="good">
+<b>結論：所有現代 LLM 都用 byte-level BPE。</b>Vocab 大小介於 32K (Llama) 到 200K (GPT-4)，取決於多語言 / code / math 的支援需求。
+</div>
+</section>
+
+<!-- ======================== BPE ======================== -->
+<section class="card" id="bpe">
+<h2><span class="sect">§6</span> BPE 演算法完整拆解</h2>
+
+<h3>歷史</h3>
+<ul>
+<li><strong>1994</strong>: Gage 提出 BPE 做<strong>壓縮</strong>（跟 NLP 無關）</li>
+<li><strong>2016</strong>: Sennrich 引入 NMT，用來解 OOV 問題</li>
+<li><strong>2019</strong>: GPT-2 改成 <strong>byte-level BPE</strong>，成為 LLM 標配</li>
+</ul>
+
+<h3>訓練演算法 (train_bpe)</h3>
+<div class="ascii">
+<span class="hi">Input</span>:  一堆文字語料 (bytes)
+<span class="hi">Output</span>: (vocab, merges)
+
+Algorithm:
+────────────────────────────────────────
+1. Vocab 初始化為 UTF-8 bytes (0..255) → 256 個 base tokens
+
+2. Repeat <span class="em">num_merges</span> 次:
+     - 統計語料中相鄰 token pair 的頻率
+     - 挑出頻率最高的 pair (a, b)
+     - 分配新 token id (從 256 開始遞增)
+     - 用 merge() 把語料裡所有 (a, b) 替換成新 id
+
+3. Return (vocab, merges)
+   vocab:  {id → bytes}
+   merges: {(a, b) → new_id}   <span class="m">← encoding 時要按這個順序 apply</span>
+</div>
+
+<h3>手動走一次 (簡化例子)</h3>
+<div class="ascii">
+Corpus: "low low lower newest widest"
+
+Step 0: bytes → tokens
+    ['l','o','w',' ','l','o','w',' ','l','o','w','e','r',' ','n','e','w','e','s','t',' ','w','i','d','e','s','t']
+
+Step 1: 統計 pair 頻率
+    ('l','o'): 3   ('o','w'): 3   ('w',' '): 3   ...   ('e','s'): 2   ('s','t'): 2
+    最高: ('l','o') = 3
+
+Step 2: 合併 ('l','o') → 新 id 256 (稱它 "lo")
+    ['lo','w',' ','lo','w',' ','lo','w','e','r',' ',...]
+
+Step 3: 再統計 → 最高可能是 ('lo','w') = 3
+    合併 → 新 id 257 "low"
+
+Step 4: 繼續... 可能學到 "er", "est", "wid" 等
+
+最後: vocab 有 256 + num_merges 個 token
+</div>
+
+<h3>Encode / Decode</h3>
+<div class="ascii">
+<span class="hi">Encode</span>: string → list[int]
+────────────────────────────
+1. 把 string 轉成 UTF-8 bytes
+2. 按照 merges 的<span class="em">順序</span>逐一 apply
+   (order matters! greedy match)
+3. 得到 token id list
+
+<span class="hi">Decode</span>: list[int] → string
+────────────────────────────
+1. 每個 id 查 vocab 拿到對應 bytes
+2. 全部串起來
+3. UTF-8 decode 回字串
+</div>
+
+<h3>Assignment 1 的延伸細節</h3>
+<ul>
+<li><strong>Pre-tokenization regex</strong>: 用 regex 先切成大塊，避免 BPE 跨過空白 merge（例如 <code>\p{L}+|\p{N}+|\p{P}+|\s+</code>）</li>
+<li><strong>Special tokens</strong>: <code>&lt;|endoftext|&gt;</code> 這種要保證不被拆</li>
+<li><strong>效能</strong>: naive 實作每次都要 O(語料長度) 重新統計，實務用 priority queue + linked list 加速</li>
+</ul>
+
+<div class="tldr">
+<b>Percy 的收尾金句：</b><br>
+<b>"Tokenization is a necessary evil"</b>——也許有一天 raw bytes 直接餵給 model 會 work (ByT5, BLT 這條路)，但今天還是得靠 BPE。<strong>Tokenizer 的 quirk 直接影響 model 行為</strong>——例如 <code>"hello"</code> 和 <code>" hello"</code> 是不同 token、tokenizer 對數字切法怪異導致算術能力差。
+</div>
+</section>
+
+<!-- ======================== PRIORITY: Interview Topics ======================== -->
+<section class="card" id="priority">
+<h2 class="priority"><span class="sect">🔴 面試</span> 從 Lecture 1 要重點補的三個 gap</h2>
+
+<p>比對 <a href="https://silviasapora.github.io/blog/ml-interviews.html">Silvia Sapora 的 ML interview list</a> 和你目前的背景（VAE/DiT/attention 基本功已完備），Lecture 1 帶出的<strong>最值得補</strong>的三個 topic：</p>
+
+<!-- Priority 1 -->
+<div class="priority-box">
+<h3><span class="prio-num">1</span> BPE / Byte-level Tokenization</h3>
+
+<h4>為什麼是它</h4>
+<p>Lecture 1 唯一深入的技術內容 = BPE。你到目前的學習全在 image (DiT/VAE)，<strong>tokenization 這塊完全空白</strong>。面試 list 直接把 "Tokenisation" 列在 LLMs section，並且 coding 題會叫你當場實作 BPE。</p>
+
+<h4>要補的重點（往深挖）</h4>
+<ul>
+<li><strong>親手實作 <code>train_bpe</code></strong>：能不查資料在白板寫出 BPE 訓練迴圈</li>
+<li><strong>Pre-tokenization regex</strong>：GPT-2 那組 pattern、為什麼要防止 BPE 跨越空白</li>
+<li><strong>Byte-level BPE vs 純 BPE</strong>：GPT-2 為什麼改用 byte-level（Unicode 支援、無 OOV）</li>
+<li><strong>Special tokens</strong>：<code>&lt;|endoftext|&gt;</code> / <code>&lt;|im_start|&gt;</code> 要保證不被 merge</li>
+<li><strong>經典陷阱</strong>：<code>"hello"</code> vs <code>" hello"</code>；SolidGoldMagikarp 異常 token；tokenizer-model mismatch</li>
+</ul>
+
+<h4>常見面試題</h4>
+<div class="qbox"><b>Q</b>：當場實作 BPE encoder (30 分鐘)</div>
+<div class="qbox"><b>Q</b>：BPE 和 WordPiece / SentencePiece 差別？</div>
+<div class="qbox"><b>Q</b>：為什麼 tokenizer 是 LM 的 bottleneck？舉例。</div>
+<div class="qbox"><b>Q</b>：Tokenizer-free (ByT5 / BLT) 為什麼有人推？trade-off？</div>
+
+<h4>行動</h4>
+<p>👉 做 <a href="https://github.com/stanford-cs336/assignment1-basics">Assignment 1 的 tokenizer 部分</a>（不用做完整個 assignment，光 tokenizer 就夠打面試）。</p>
+</div>
+
+<!-- Priority 2 -->
+<div class="priority-box">
+<h3><span class="prio-num">2</span> Scaling Laws (Chinchilla: D* ≈ 20·N*)</h3>
+
+<h4>為什麼是它</h4>
+<p>Lecture 1 講了 Kaplan → Chinchilla 的整個歷史，還說 Assignment 3 就是 fit scaling law。面試 list 直接列 "Scaling Laws"，是 <strong>LLM 面試 quiz 級必考題</strong>。</p>
+
+<h4>要補的重點</h4>
+<ul>
+<li><strong>公式與由來</strong>：<code>L(N, D) = A/N^α + B/D^β + E</code> 這個 loss decomposition</li>
+<li><strong>Kaplan vs Chinchilla</strong>：Kaplan 說「model 越大越好，data 差不多就行」；Chinchilla 發現 Kaplan 的 LR schedule 有 bug，重新實驗結論反轉</li>
+<li><strong>Compute-optimal 計算</strong>：固定 FLOPs 預算 <code>C ≈ 6·N·D</code>，求 (N*, D*) → 答案 <code>D*/N* ≈ 20</code></li>
+<li><strong>實務偏離</strong>：LLaMA-3 / Qwen 現在都<strong>刻意 overtrain</strong>（推論成本考量，寧可訓久一點得小 model）</li>
+<li><strong>限制</strong>：scaling law 只對 upstream loss (perplexity) 有效，下游任務不一定 scale 一致</li>
+</ul>
+
+<div class="formula-card">
+<div class="big">D* ≈ 20 · N*</div>
+<div class="big">C ≈ 6 · N · D</div>
+<p style="margin:6px 0 0; font-size:13px; color:#78716c;">
+上：每個 parameter 對應 20 個 training token 是 compute-optimal<br>
+下：訓練總 FLOPs 約 6 × 參數量 × token 數
+</p>
+</div>
+
+<h4>常見面試題</h4>
+<div class="qbox"><b>Q</b>：Chinchilla rule 是什麼？公式怎麼來？</div>
+<div class="qbox"><b>Q</b>：給你 10²² FLOPs 預算，該訓多大 model、多少 tokens？</div>
+<div class="qbox"><b>Q</b>：為什麼 LLaMA-3 用了比 Chinchilla 建議多得多的 tokens？</div>
+<div class="qbox"><b>Q</b>：Scaling laws 對 emergence 有預測性嗎？</div>
+
+<h4>行動</h4>
+<p>👉 讀 Chinchilla paper (Hoffmann et al. 2022) 前 6 頁，記住公式和 D*=20N* 這個 punchline。CS336 Lecture 9 & 11 完整覆蓋 scaling laws，直接看 <code>lecture_09.py</code> / <code>lecture_11.py</code> 更有效率。</p>
+</div>
+
+<!-- Priority 3 -->
+<div class="priority-box">
+<h3><span class="prio-num">3</span> 現代 Attention 變體：GQA / MLA / MoE</h3>
+
+<h4>為什麼是它</h4>
+<p>Lecture 1 一口氣列了 <code>full / sliding window / linear / GQA / MLA / MoE</code>——這是你目前 attention 知識的<strong>最大 gap</strong>。你懂 self-attn / cross-attn / RoPE，但這些是 vanilla；現代 production LLM (LLaMA-3, DeepSeek, Qwen) 全部用<strong>優化版</strong>。</p>
+
+<h4>GQA (Grouped Query Attention)</h4>
+<ul>
+<li><strong>動機</strong>：MHA 推論時 KV cache 太大 → 用 groups 分享 K, V 但 Q 保持獨立</li>
+<li><strong>光譜</strong>：MHA (每 head 各自 KV) → GQA (幾個 head 一組 KV) → MQA (全部 head 共用一組)</li>
+<li><strong>Trade-off</strong>：KV cache 縮 4-8x, 品質幾乎沒掉</li>
+<li><strong>誰在用</strong>：LLaMA-2/3, Mistral, Qwen</li>
+</ul>
+
+<h4>MLA (Multi-head Latent Attention)</h4>
+<ul>
+<li><strong>DeepSeek 發明</strong> (V2 論文)</li>
+<li><strong>核心 idea</strong>：KV 投影到<strong>低維 latent</strong> 再展開 → cache latent 而非 K, V</li>
+<li><strong>KV cache 比 GQA 更小</strong>：DeepSeek-V3 用 128 heads 但 KV cache 相當於 MHA 的 ~1/16</li>
+<li><strong>Follow-up</strong>：跟 RoPE 特別搭配（Decoupled RoPE）</li>
+</ul>
+
+<h4>MoE (Mixture of Experts)</h4>
+<ul>
+<li><strong>Idea</strong>：FFN 拆成 N 個 expert，每個 token 只 route 到 top-k 個 (通常 k=2)</li>
+<li><strong>特性</strong>：增加 <em>total parameters</em> 但保持每 token FLOPs 幾乎不變</li>
+<li><strong>代表</strong>：Switch Transformer, Mixtral 8x7B, DeepSeek-V3 (671B total / 37B active), Qwen3-MoE</li>
+<li><strong>訓練痛點</strong>：load balancing, expert collapse, auxiliary loss, routing</li>
+</ul>
+
+<h4>Sliding Window / Linear Attention (快速掃過)</h4>
+<ul>
+<li><strong>Sliding window</strong> (Mistral)：每個 token 只看 window 內鄰居 → O(N·W)</li>
+<li><strong>Linear attention</strong>：換 softmax 為其他 kernel，達成 O(N)</li>
+</ul>
+
+<h4>常見面試題</h4>
+<div class="qbox"><b>Q</b>：MHA vs GQA vs MQA 差別？為什麼 LLaMA-2 選 GQA？</div>
+<div class="qbox"><b>Q</b>：MLA 核心 idea 是什麼？為什麼比 GQA 好？</div>
+<div class="qbox"><b>Q</b>：MoE 的 load balancing 怎麼做？auxiliary loss 是啥？</div>
+<div class="qbox"><b>Q</b>：推論時 KV cache 記憶體怎麼算？GQA 省多少？</div>
+
+<h4>行動</h4>
+<p>👉 讀三篇：GQA (LLaMA-2 paper §2.1) → MLA (DeepSeek-V2 paper §2.1) → Mixtral of Experts blog。或直接看 CS336 <code>lecture_03.py</code> / <code>lecture_04.py</code>。</p>
+</div>
+
+<h3>優先順序建議</h3>
+<div class="ascii">
+如果按面試出題頻率排:
+
+<span class="hi">1. Chinchilla scaling law</span>   ← 幾乎必考, 30 分鐘可搞定
+<span class="hi">2. GQA / MLA</span>                 ← LLaMA/DeepSeek 面試必考, 半天
+<span class="hi">3. BPE 實作</span>                   ← 有寫 code 題的話最痛, 一天親手寫過
+
+前兩個是<span class="ok">知識題</span> (讀讀就會), 第三個是<span class="em">手感題</span> (一定要親手寫)
+</div>
+</section>
+
+<!-- ======================== Cheat Sheet ======================== -->
+<section class="card" id="cheat">
+<h2><span class="sect">🃏</span> 一頁 Cheat Sheet</h2>
+
+<h3>Lecture 1 五個 key concepts</h3>
+<ol>
+<li><strong>Bitter lesson 框架</strong>：<code>accuracy = efficiency × resources</code></li>
+<li><strong>三種知識</strong>：mechanics / mindset ✅ transfer；intuitions ⚠️ 部分 transfer</li>
+<li><strong>兩個轉折點</strong>：2017 Transformer；2022 Chinchilla 修正 Kaplan</li>
+<li><strong>Tokenization 公式</strong>：Byte-level BPE 是所有現代 LLM 標配</li>
+<li><strong>設計驅動</strong>：整門課的視角是「效率」，不是「更複雜的架構」</li>
+</ol>
+
+<h3>BPE 記憶 3 條</h3>
+<ul>
+<li>初始 vocab = <strong>256 UTF-8 bytes</strong></li>
+<li>每次 merge = <strong>「相鄰頻率最高的 pair 合成新 token」</strong></li>
+<li>Encode = <strong>按 merge 順序 greedy 套用</strong></li>
+</ul>
+
+<h3>Chinchilla 記憶 2 條</h3>
+<ul>
+<li><code>C ≈ 6 · N · D</code>（訓練 FLOPs）</li>
+<li><code>D* / N* ≈ 20</code>（compute-optimal token/param ratio）</li>
+</ul>
+
+<h3>Attention 變體 4 條</h3>
+<ul>
+<li><strong>GQA</strong>：K/V share across groups, Q 保持獨立 → LLaMA-2/3</li>
+<li><strong>MQA</strong>：所有 head 共用一組 K/V → 極致但品質下降</li>
+<li><strong>MLA</strong>：K/V 壓到低維 latent 再展開 → DeepSeek V2/V3</li>
+<li><strong>MoE</strong>：FFN 拆成 experts, top-k routing → Mixtral, DeepSeek-V3</li>
+</ul>
+
+<h3>面試最容易踩雷的地方</h3>
+<div class="warn">
+<ul style="margin:0">
+<li>只答得出 vanilla self-attention，不知道 GQA / MLA</li>
+<li>知道 scaling laws 存在，但答不出 <code>D* ≈ 20·N*</code></li>
+<li>Tokenizer 只會 <code>tokenizer.encode(text)</code>，不會實作 BPE</li>
+<li>不知道 <code>C ≈ 6ND</code> 這個 FLOPs 公式</li>
+<li>混淆 Kaplan (2020) 和 Chinchilla (2022) 的結論</li>
+</ul>
+</div>
+
+<h3>推薦深入資源</h3>
+<ul>
+<li>官方課程網站：<a href="https://cs336.stanford.edu/spring2025/">cs336.stanford.edu/spring2025/</a></li>
+<li>Lecture 1 原始檔：<a href="https://github.com/stanford-cs336/spring2025-lectures/blob/main/lecture_01.py">lecture_01.py</a></li>
+<li>Assignment 1：<a href="https://github.com/stanford-cs336/assignment1-basics">assignment1-basics</a></li>
+<li>Karpathy tokenization video (Percy 說 Lecture 受它啟發)</li>
+</ul>
+
+</section>
+
+</div>
+</body>
+</html>
